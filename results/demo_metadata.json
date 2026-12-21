@@ -1,0 +1,72 @@
+{
+  "call1_m2m": {
+    "wav_path": "C:\\Users\\nacho\\Desktop\\works\\AHP\\results\\demo_ahp_call.wav",
+    "duration_s": 19.424,
+    "drop_frame_index": 8,
+    "success": true,
+    "exact_payload_match": true,
+    "aead_verified": true,
+    "detection_latency_ms": 24.0,
+    "context_switch_ms": 0.141,
+    "disconnect_ms": 0.008,
+    "frames_total": 10,
+    "frames_sent": 11,
+    "frames_retransmitted": 1,
+    "resume_requests": 1,
+    "wire_bytes_sent": 691,
+    "state_timeline": [
+      [
+        0.0,
+        "IDLE_VOICE"
+      ],
+      [
+        950.0,
+        "HANDSHAKE_WAIT"
+      ],
+      [
+        1300.0,
+        "KEY_EXCHANGE"
+      ],
+      [
+        3476.0,
+        "DATA_TRANSFER"
+      ],
+      [
+        14564.0,
+        "RESUME_REQUEST"
+      ],
+      [
+        15076.0,
+        "DATA_TRANSFER"
+      ],
+      [
+        18474.0,
+        "DISCONNECT_TO_VOICE"
+      ],
+      [
+        18474.0,
+        "IDLE_VOICE"
+      ]
+    ]
+  },
+  "call2_human": {
+    "wav_path": "C:\\Users\\nacho\\Desktop\\works\\AHP\\results\\demo_human_fallback.wav",
+    "duration_s": 2.56,
+    "success": false,
+    "fallback_to_voice": true,
+    "state_timeline": [
+      [
+        0.0,
+        "IDLE_VOICE"
+      ],
+      [
+        950.0,
+        "HANDSHAKE_WAIT"
+      ],
+      [
+        1610.0,
+        "IDLE_VOICE"
+      ]
+    ]
+  }
+}

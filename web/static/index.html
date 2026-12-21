@@ -1,0 +1,440 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AHP Live Studio — Audio Handshake Protocol</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Header -->
+    <header class="topbar">
+      <div class="brand-group">
+        <div class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 36 36" width="28" height="28">
+            <rect x="2" y="2" width="32" height="32" rx="8" fill="#0e1624" stroke="#56B4E9" stroke-width="1.6"/>
+            <path d="M7 18 Q10 9 13 18 T19 18 T25 18 T29 18" fill="none" stroke="#56B4E9" stroke-width="2" stroke-linecap="round"/>
+            <circle cx="13" cy="18" r="2.2" fill="#009E73"/>
+            <circle cx="25" cy="18" r="2.2" fill="#E69F00"/>
+          </svg>
+        </div>
+        <div class="brand-text">
+          <h1>AHP Live Studio <span class="title-sep">—</span> <span class="title-sub">Audio Handshake Protocol</span></h1>
+          <div class="subtitle-row">
+            <span class="ws-dot" id="wsDot"></span>
+            <span id="wsStatus">Ready</span>
+            <span class="dot-sep">•</span>
+            <span class="mono" id="sessionClock">t = 0.00 s</span>
+          </div>
+        </div>
+      </div>
+
+      <nav class="tab-nav" role="tablist" aria-label="Studio Views">
+        <button class="tab-btn active" role="tab" aria-selected="true" data-tab="lab">Live Call Lab</button>
+        <button class="tab-btn" role="tab" aria-selected="false" data-tab="benchmarks">Paper Figures &amp; Benchmarks</button>
+      </nav>
+
+      <div class="header-right">
+        <div class="spec-badges" aria-label="Specification compliance">
+          <span class="spec-badge" id="badgeDetect" title="Handshake detection latency target &lt; 50 ms">Detect &lt; 50 ms</span>
+          <span class="spec-badge" id="badgeSwitch" title="Context switch latency target &lt; 100 ms">Switch &lt; 100 ms</span>
+          <span class="spec-badge" id="badgeDisconnect" title="Disconnect latency target &lt; 50 ms">Disconnect &lt; 50 ms</span>
+          <span class="spec-badge" id="badgeAead" title="End-to-end AEAD authentication">AEAD E2E</span>
+        </div>
+        <button class="audio-btn active" id="audioToggleBtn" type="button" aria-pressed="true" title="Toggle Web Audio playback">
+          <span class="audio-icon" id="audioIcon">♪</span>
+          <span id="audioLabel">Audio On</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Tab 1: Live Call Lab -->
+    <main id="tab-lab" class="tab-panel active">
+      <div class="studio-grid">
+        <!-- Left Control Panel -->
+        <aside class="panel control-panel">
+          <div class="panel-header">
+            <h2>Session Controls</h2>
+            <span class="chip chip-muted mono" id="speedBadge">1× Audio</span>
+          </div>
+
+          <div class="control-group">
+            <label class="control-label">Call Scenario</label>
+            <div class="segmented" role="group" aria-label="Call Scenario">
+              <button type="button" class="seg-btn active" data-scenario-mode="ai" id="modeAiBtn">AI ↔ AI (AHP)</button>
+              <button type="button" class="seg-btn" data-scenario-mode="human" id="modeHumanBtn" title="AI ↔ Human Fallback">AI ↔ Human</button>
+            </div>
+          </div>
+
+          <div class="control-group">
+            <label class="control-label" for="codecSelect">Telephony Codec</label>
+            <select id="codecSelect" class="field"></select>
+            <div class="field-hint" id="codecNote">Loading codec profile…</div>
+          </div>
+
+          <div class="control-group">
+            <div class="label-row">
+              <label class="control-label" for="phySelect">Acoustic PHY Modem</label>
+              <button type="button" class="mini-link" id="applyRecPhyBtn" title="Switch to recommended PHY for selected codec">Use recommended</button>
+            </div>
+            <select id="phySelect" class="field"></select>
+          </div>
+
+          <div class="control-group">
+            <label class="control-label" for="cipherSelect">AEAD Cipher</label>
+            <select id="cipherSelect" class="field"></select>
+          </div>
+
+          <div class="control-group">
+            <div class="label-row">
+              <label class="control-label" for="snrRange">Channel SNR</label>
+              <label class="inline-check">
+                <input type="checkbox" id="snrCleanCheck">
+                <span>Clean</span>
+              </label>
+            </div>
+            <div class="slider-row">
+              <input type="range" id="snrRange" min="0" max="35" step="1" value="20">
+              <span class="mono slider-val" id="snrValue">20 dB</span>
+            </div>
+          </div>
+
+          <div class="control-group">
+            <label class="control-label" for="presetSelect">Payload Preset</label>
+            <select id="presetSelect" class="field"></select>
+            <details class="json-details" id="payloadDetails">
+              <summary>Inspect / Edit JSON Payload</summary>
+              <textarea id="payloadEditor" class="json-editor mono" rows="7" spellcheck="false"></textarea>
+              <div class="json-error" id="jsonError" hidden></div>
+            </details>
+          </div>
+
+          <div class="control-row-2">
+            <div class="control-group">
+              <label class="control-label" for="dropIdxSelect">Planned Drop</label>
+              <select id="dropIdxSelect" class="field mono">
+                <option value="none">None</option>
+              </select>
+            </div>
+            <div class="control-group">
+              <label class="control-label">Playback Speed</label>
+              <div class="segmented" role="group" aria-label="Playback Speed">
+                <button type="button" class="seg-btn active" data-speed="realtime" id="speedRealBtn">1× Audio</button>
+                <button type="button" class="seg-btn" data-speed="fast" id="speedFastBtn">Fast</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="action-stack">
+            <div class="action-row">
+              <button type="button" class="btn btn-primary" id="startBtn">Start Call</button>
+              <button type="button" class="btn btn-secondary" id="stopBtn" disabled>Stop</button>
+            </div>
+            <button type="button" class="btn btn-drop" id="dropNextBtn" disabled>
+              <span aria-hidden="true">⚡</span> Drop Next Frame
+            </button>
+            <div class="drop-armed-hint" id="dropArmedHint" hidden>Next DATA frame will be dropped on the wire…</div>
+          </div>
+
+          <div class="panel-footer-note">
+            <span class="mono">16 kHz PCM16 • 300–3400 Hz passband</span>
+            <span>Zero external CDN dependencies</span>
+          </div>
+        </aside>
+
+        <!-- Center Stage -->
+        <section class="center-stage">
+          <!-- 1. Dual-Agent Call Panel -->
+          <div class="panel call-panel">
+            <div class="agents-bar">
+              <div class="agent-card" id="agentACard">
+                <div class="agent-top">
+                  <div class="agent-avatar avatar-a" aria-hidden="true">A</div>
+                  <div class="agent-meta">
+                    <div class="agent-name">Agent A</div>
+                    <div class="agent-role">Personal Voice AI</div>
+                  </div>
+                </div>
+                <span class="pipeline-badge voice" id="pipelineBadgeA">VOICE ACTIVE</span>
+              </div>
+
+              <div class="link-bridge">
+                <div class="link-pill" id="linkPill">
+                  <span class="link-pulse" id="linkPulse"></span>
+                  <span class="mono" id="linkLabel">AMR-WB 12.65k • 16-FSK • 20 dB</span>
+                </div>
+                <div class="link-track" aria-hidden="true">
+                  <div class="link-wave" id="linkWave"></div>
+                </div>
+                <div class="link-sub mono" id="linkSub">IDLE — Press Start Call</div>
+              </div>
+
+              <div class="agent-card" id="agentBCard">
+                <div class="agent-top">
+                  <div class="agent-avatar avatar-b" id="agentBAvatar" aria-hidden="true">B</div>
+                  <div class="agent-meta">
+                    <div class="agent-name" id="agentBName">Agent B</div>
+                    <div class="agent-role" id="agentBRole">Clinic Booking AI</div>
+                  </div>
+                </div>
+                <span class="pipeline-badge voice" id="pipelineBadgeB">VOICE ACTIVE</span>
+              </div>
+            </div>
+
+            <div class="call-content-grid">
+              <div class="transcript-box">
+                <div class="subpanel-head">
+                  <span>Live Call Transcript</span>
+                  <span class="mono muted-sm" id="turnCount">0 turns</span>
+                </div>
+                <div class="transcript-feed" id="transcriptFeed">
+                  <div class="empty-state">Start a call to stream live Agent A ↔ Agent B voice turns and acoustic modem bursts.</div>
+                </div>
+              </div>
+
+              <div class="memory-box">
+                <div class="subpanel-head">
+                  <span>Agent B Injected Working Memory</span>
+                  <div class="badge-pair">
+                    <span class="mini-badge" id="memAeadBadge">AEAD —</span>
+                    <span class="mini-badge" id="memMatchBadge">MATCH —</span>
+                  </div>
+                </div>
+                <pre class="memory-json mono" id="memoryJson">{
+  "status": "awaiting encrypted AHP transfer..."
+}</pre>
+              </div>
+            </div>
+          </div>
+
+          <!-- 2. Interactive 6-State FSM SVG -->
+          <div class="panel fsm-panel">
+            <div class="panel-header">
+              <h2>6-State Protocol FSM</h2>
+              <span class="chip mono" id="currentStateChip">IDLE_VOICE</span>
+            </div>
+            <div class="fsm-wrap">
+              <svg id="fsmSvg" viewBox="0 0 860 174" width="100%" role="img" aria-label="AHP 6-state protocol finite state machine">
+                <defs>
+                  <marker id="arrowMuted" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                    <path d="M 0 1 L 10 5 L 0 9 z" fill="#475569"/>
+                  </marker>
+                  <marker id="arrowActive" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                    <path d="M 0 1 L 10 5 L 0 9 z" fill="#56B4E9"/>
+                  </marker>
+                  <marker id="arrowResume" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                    <path d="M 0 1 L 10 5 L 0 9 z" fill="#E69F00"/>
+                  </marker>
+                  <filter id="glowSky" x="-30%" y="-30%" width="160%" height="160%">
+                    <feDropShadow dx="0" dy="0" stdDeviation="4" flood-color="#56B4E9" flood-opacity="0.75"/>
+                  </filter>
+                  <filter id="glowOrange" x="-30%" y="-30%" width="160%" height="160%">
+                    <feDropShadow dx="0" dy="0" stdDeviation="4" flood-color="#E69F00" flood-opacity="0.75"/>
+                  </filter>
+                  <filter id="glowGreen" x="-30%" y="-30%" width="160%" height="160%">
+                    <feDropShadow dx="0" dy="0" stdDeviation="4" flood-color="#009E73" flood-opacity="0.75"/>
+                  </filter>
+                </defs>
+
+                <!-- Forward transitions -->
+                <line class="fsm-edge" id="edge-idle-wait" x1="142" y1="54" x2="176" y2="54" stroke="#475569" stroke-width="1.8" marker-end="url(#arrowMuted)"/>
+                <line class="fsm-edge" id="edge-wait-key" x1="308" y1="54" x2="342" y2="54" stroke="#475569" stroke-width="1.8" marker-end="url(#arrowMuted)"/>
+                <line class="fsm-edge" id="edge-key-data" x1="474" y1="54" x2="508" y2="54" stroke="#475569" stroke-width="1.8" marker-end="url(#arrowMuted)"/>
+                <line class="fsm-edge" id="edge-data-disc" x1="640" y1="54" x2="682" y2="54" stroke="#475569" stroke-width="1.8" marker-end="url(#arrowMuted)"/>
+
+                <!-- Fallback arc: HANDSHAKE_WAIT -> IDLE_VOICE -->
+                <path class="fsm-edge" id="edge-wait-idle" d="M 242 82 Q 158 134 76 84" fill="none" stroke="#475569" stroke-width="1.4" stroke-dasharray="4 3" marker-end="url(#arrowMuted)"/>
+                <text x="159" y="121" text-anchor="middle" class="fsm-edge-label">Timeout → Fallback</text>
+
+                <!-- RESUME loop: DATA_TRANSFER <-> RESUME_REQUEST -->
+                <path class="fsm-edge" id="edge-data-resume" d="M 548 82 L 548 102" fill="none" stroke="#E69F00" stroke-width="1.6" marker-end="url(#arrowResume)"/>
+                <path class="fsm-edge" id="edge-resume-data" d="M 594 104 L 594 84" fill="none" stroke="#E69F00" stroke-width="1.6" marker-end="url(#arrowResume)"/>
+                <text x="484" y="125" text-anchor="end" class="fsm-edge-label">CRC / Drop ARQ</text>
+
+                <!-- Return arc: DISCONNECT_TO_VOICE -> IDLE_VOICE -->
+                <path class="fsm-edge" id="edge-disc-idle" d="M 766 82 C 766 168, 78 168, 78 85" fill="none" stroke="#475569" stroke-width="1.3" stroke-dasharray="4 4" marker-end="url(#arrowMuted)"/>
+                <text x="415" y="164" text-anchor="middle" class="fsm-edge-label">EOF_ACK → Resume Voice</text>
+
+                <!-- State nodes -->
+                <g class="fsm-node active" data-state="IDLE_VOICE" transform="translate(14,26)">
+                  <rect width="128" height="56" rx="10" class="node-rect"/>
+                  <text x="64" y="25" text-anchor="middle" class="node-title">IDLE_VOICE</text>
+                  <text x="64" y="42" text-anchor="middle" class="node-sub">ASR · TTS Active</text>
+                </g>
+
+                <g class="fsm-node" data-state="HANDSHAKE_WAIT" transform="translate(180,26)">
+                  <rect width="128" height="56" rx="10" class="node-rect"/>
+                  <text x="64" y="25" text-anchor="middle" class="node-title">HANDSHAKE_WAIT</text>
+                  <text x="64" y="42" text-anchor="middle" class="node-sub">Probe / ACK</text>
+                </g>
+
+                <g class="fsm-node" data-state="KEY_EXCHANGE" transform="translate(346,26)">
+                  <rect width="128" height="56" rx="10" class="node-rect"/>
+                  <text x="64" y="25" text-anchor="middle" class="node-title">KEY_EXCHANGE</text>
+                  <text x="64" y="42" text-anchor="middle" class="node-sub">X25519 + HKDF</text>
+                </g>
+
+                <g class="fsm-node" data-state="DATA_TRANSFER" transform="translate(512,26)">
+                  <rect width="128" height="56" rx="10" class="node-rect"/>
+                  <text x="64" y="25" text-anchor="middle" class="node-title">DATA_TRANSFER</text>
+                  <text x="64" y="42" text-anchor="middle" class="node-sub">AEAD + RS FEC</text>
+                </g>
+
+                <g class="fsm-node" data-state="RESUME_REQUEST" transform="translate(494,104)">
+                  <rect width="142" height="36" rx="8" class="node-rect"/>
+                  <text x="71" y="22" text-anchor="middle" class="node-title">RESUME_REQUEST</text>
+                </g>
+
+                <g class="fsm-node" data-state="DISCONNECT_TO_VOICE" transform="translate(686,26)">
+                  <rect width="160" height="56" rx="10" class="node-rect"/>
+                  <text x="80" y="25" text-anchor="middle" class="node-title">DISCONNECT_TO_VOICE</text>
+                  <text x="80" y="42" text-anchor="middle" class="node-sub">EOF_ACK &lt; 50 ms</text>
+                </g>
+              </svg>
+            </div>
+            <div class="transition-log mono" id="transitionLog">
+              <div class="muted-sm">State transitions will appear here in real time.</div>
+            </div>
+          </div>
+
+          <!-- 3. Live Waveform + Scrolling Spectrogram -->
+          <div class="panel sdr-panel">
+            <div class="panel-header">
+              <h2>Live Acoustic Waveform &amp; Spectrogram <span class="mono muted-sm">(0–4000 Hz)</span></h2>
+              <div class="sdr-legend mono">
+                <span class="leg-item"><i class="sw-pass"></i>300–3400 Hz</span>
+                <span class="leg-item"><i class="sw-probe"></i>Probe 1875/2625</span>
+                <span class="leg-item"><i class="sw-ack"></i>ACK 2125/2875</span>
+              </div>
+            </div>
+            <div class="canvas-stack">
+              <div class="canvas-wrap waveform-wrap">
+                <span class="canvas-tag mono">TIME DOMAIN</span>
+                <canvas id="waveformCanvas" width="900" height="82"></canvas>
+              </div>
+              <div class="canvas-wrap spectro-wrap">
+                <span class="canvas-tag mono">FFT WATERFALL • N=512</span>
+                <canvas id="spectrogramCanvas" width="900" height="200"></canvas>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Right Telemetry Panel -->
+        <aside class="panel telemetry-panel">
+          <!-- 1. Goertzel Acoustic Detector Meter -->
+          <div class="telem-card">
+            <div class="subpanel-head">
+              <span>Goertzel Detector</span>
+              <span class="mono latency-pill" id="detectLatencyVal">— ms</span>
+            </div>
+            <div class="goertzel-chart" id="goertzelChart" aria-label="Goertzel frequency bin energy chart">
+              <div class="muted-sm empty-bars">Awaiting Probe / ACK window…</div>
+            </div>
+            <div class="goertzel-meta mono">
+              <div><span>Prominence</span><strong id="goertzelProm">— dB</strong></div>
+              <div><span>Energy Ratio</span><strong id="goertzelRatio">—</strong></div>
+              <div><span>Switch</span><strong id="contextSwitchVal">— ms</strong></div>
+            </div>
+          </div>
+
+          <!-- 2. X25519 + AEAD Security Card -->
+          <div class="telem-card">
+            <div class="subpanel-head">
+              <span>X25519 + AEAD Security</span>
+              <span class="chip chip-purple mono" id="cipherBadge">ChaCha20</span>
+            </div>
+            <div class="kv-grid mono">
+              <div class="kv-item">
+                <span class="kv-label">Initiator Pub</span>
+                <span class="kv-val" id="initPubVal">—</span>
+              </div>
+              <div class="kv-item">
+                <span class="kv-label">Responder Pub</span>
+                <span class="kv-val" id="respPubVal">—</span>
+              </div>
+              <div class="kv-item">
+                <span class="kv-label">Fingerprint</span>
+                <span class="kv-val accent-purple" id="fingerprintVal">—</span>
+              </div>
+              <div class="kv-item">
+                <span class="kv-label">Compression</span>
+                <span class="kv-val" id="compressionVal">—</span>
+              </div>
+              <div class="kv-item">
+                <span class="kv-label">Disconnect</span>
+                <span class="kv-val" id="disconnectVal">— ms</span>
+              </div>
+              <div class="kv-item">
+                <span class="kv-label">vs. Voice AI</span>
+                <span class="kv-val speedup-badge" id="speedupVal">—×</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- 3. Encrypted Frame Grid & Wire Log -->
+          <div class="telem-card frame-card">
+            <div class="subpanel-head">
+              <span>Encrypted Frame Grid</span>
+              <span class="mono muted-sm" id="frameStatsLabel">0 / 0</span>
+            </div>
+            <div class="frame-grid" id="frameGrid">
+              <div class="muted-sm">No DATA frames transmitted yet.</div>
+            </div>
+            <div class="frame-legend mono">
+              <span><i class="fp-dot ok"></i>OK</span>
+              <span><i class="fp-dot dropped"></i>Drop</span>
+              <span><i class="fp-dot resumed"></i>Retx</span>
+              <span><i class="fp-dot fec"></i>FEC</span>
+            </div>
+
+            <div class="subpanel-head wire-head">
+              <span>Wire / CRC-32 Log</span>
+              <span class="mono muted-sm" id="wireBytesTotal">0 B</span>
+            </div>
+            <div class="wire-log mono" id="wireLog">
+              <div class="muted-sm">Packet CRC-32 and FEC events stream here.</div>
+            </div>
+          </div>
+        </aside>
+      </div>
+    </main>
+
+    <!-- Tab 2: Paper Figures & Benchmarks -->
+    <main id="tab-benchmarks" class="tab-panel">
+      <div class="bench-container">
+        <div class="bench-header">
+          <div>
+            <h2>Paper Figures &amp; Benchmark Summary</h2>
+            <p class="bench-sub" id="benchGeneratedAt">Loading results from /api/benchmarks…</p>
+          </div>
+          <button type="button" class="btn btn-secondary" id="refreshBenchBtn">Refresh</button>
+        </div>
+
+        <section class="kpi-grid" id="kpiGrid"></section>
+        <section class="figures-grid" id="figuresGrid"></section>
+      </div>
+    </main>
+  </div>
+
+  <!-- Lightbox Modal for Figures -->
+  <div class="lightbox" id="lightbox" hidden role="dialog" aria-modal="true" aria-label="Figure preview">
+    <div class="lightbox-backdrop" id="lightboxBackdrop"></div>
+    <div class="lightbox-inner">
+      <div class="lightbox-bar">
+        <span id="lightboxTitle">Figure</span>
+        <div class="lightbox-actions">
+          <a class="btn btn-secondary btn-sm" id="lightboxPdfLink" href="#" download>Download PDF</a>
+          <button class="btn btn-secondary btn-sm" id="lightboxCloseBtn" type="button">Close</button>
+        </div>
+      </div>
+      <div class="lightbox-img-wrap">
+        <img id="lightboxImg" src="" alt="Paper figure enlarged view">
+      </div>
+    </div>
+  </div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

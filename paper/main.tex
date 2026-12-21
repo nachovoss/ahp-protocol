@@ -1,0 +1,374 @@
+\documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts
+
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{array}
+\usepackage{microtype}
+\usepackage{xcolor}
+\usepackage{hyperref}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=blue!50!black,
+  citecolor=blue!50!black,
+  urlcolor=blue!50!black
+}
+
+\graphicspath{{figures/}}
+
+\begin{document}
+
+\title{AHP: An Encrypted In-Band Audio Handshake Protocol for\\
+Machine-to-Machine Voice AI Communication}
+
+\author{\IEEEauthorblockN{Ignacio Bares}
+\IEEEauthorblockA{Neurothread AI Lab\\
+Vidreres, Spain\\
+ignacio@ignaciobares.com}}
+
+\maketitle
+
+\begin{abstract}
+Interactive conversational AI voice agents increasingly interact with other voice agents over legacy telephone networks (PSTN, VoLTE, and SIP trunks), where out-of-band data channels such as REST APIs or WebRTC \texttt{RTCDataChannel} are unavailable end to end. Existing systems fall back to serializing structured records through a lossy \emph{LLM $\rightarrow$ TTS $\rightarrow$ voice codec $\rightarrow$ ASR $\rightarrow$ LLM} cascade, incurring minutes of latency, transcription errors on alphanumeric identifiers, and exposure of sensitive payloads in call recordings. We present the \textbf{Audio Handshake Protocol (AHP)}, an end-to-end, application-layer link and transport protocol operating strictly inside the $300$--$3400\,$Hz telephony passband. AHP combines: (i) a language-independent dual-tone acoustic handshake detected via a Hann-windowed Goertzel bank in $24.0\,$ms on PCM, G.711, and Opus ($0.0\%$ false-positive rate across 136 stress tests) with silent fallback to human speech; (ii) a pluggable modem layer comparing non-coherent 16-FSK / $2{\times}8$-FSK and differential OFDM (DBPSK/DQPSK) protected by Reed--Solomon FEC and chirp synchronization; (iii) ephemeral X25519 key exchange with HKDF-SHA256 directional keys and AEAD encryption (\texttt{ChaCha20-Poly1305} or \texttt{AES-256-GCM}) over CBOR+zlib payloads; and (iv) a 12-byte CRC-32 frame header with selective \texttt{RESUME\_REQUEST} retransmission. We evaluate AHP across nine real codecs via \texttt{ffmpeg}---uncompressed PCM, G.711 ($\mu$/A-law), Opus (16/24/32\,kbps), and cellular AMR-WB (12.65/15.85/23.85\,kbps). Results expose a stark VoLTE vocoder threshold: AMR-WB at 12.65\,kbps destroys phase-modulated OFDM ($83$--$100\%$ PER) while non-coherent 16-FSK achieves $0\%$ PER, whereas RS FEC unlocks D-OFDM DBPSK at 15.85\,kbps ($577.4\,$bps, $8.3\%$ PER) and DQPSK at 23.85\,kbps ($952.4\,$bps, $8.3\%$ PER). Selective resumption reduces wire bytes by $68.4\%$ at $10\%$ loss and $94.5\%$ at $20\%$ loss compared to full restart, and AHP achieves $5.03\times$--$22.35\times$ transaction speedups over an analytical spoken Voice AI baseline with $100\%$ AEAD-verified exact recovery.
+\end{abstract}
+
+\begin{IEEEkeywords}
+Audio Handshake Protocol, Voice AI Agents, In-Band Modem, Telephony Codecs, AMR-WB, Opus, G.711, Goertzel Algorithm, Authenticated Encryption, Selective ARQ
+\end{IEEEkeywords}
+
+\section{Introduction}
+
+Autonomous voice agents powered by large language models (LLMs), automatic speech recognition (ASR), and neural text-to-speech (TTS) are rapidly being deployed for healthcare scheduling, travel booking, financial verification, and customer support. Inevitably, caller-side AI assistants now routinely place calls to callee-side AI agents over the public switched telephone network (PSTN), cellular VoLTE, or enterprise SIP trunks. When both endpoints are software agents sharing a web session, structured JSON data can travel out of band via HTTP APIs or WebRTC data channels. Over legacy telephony infrastructure, however, no universal end-to-end data plane exists across heterogeneous carriers and PBXs: the sole guaranteed common denominator is the voice-band audio stream ($300$--$3400\,$Hz).
+
+Forcing two machines to exchange UUIDs, confirmation codes, dates, amounts, or policy tokens through spoken natural language creates three severe drawbacks:
+\begin{enumerate}
+    \item \emph{Latency and compute waste:} Every field traverses TTS synthesis, lossy speech coding, ASR transcription, and turn-taking endpointing, expanding sub-kilobyte payloads into multi-minute conversations.
+    \item \emph{Reliability degradation:} Even low character error rates (CER) render verbatim identifiers (e.g., booking references or document hashes) unusable, requiring repetitive read-back confirmation turns.
+    \item \emph{Confidentiality risk:} Sensitive personally identifiable information (PII) spoken aloud is captured verbatim in carrier media taps, PBX call recordings, and ASR transcripts.
+\end{enumerate}
+
+Recent hackathon demonstrations such as GibberLink~\cite{starkov2025gibberlink} popularized the idea of AI agents switching from spoken dialogue to acoustic modem bursts using \texttt{ggwave}~\cite{gerganov_ggwave}. However, GibberLink negotiates mode transitions verbally in natural language (slow, language-dependent, and susceptible to prompt injection), lacks end-to-end cryptographic protection, defines no selective recovery from burst loss, and is tuned for free-field speaker--microphone paths rather than lossy telephony vocoders. Conversely, standardized automotive systems such as 3GPP eCall~\cite{3gpp_ts26267,werner2009ecall} solve in-band transfer over cellular codecs but target fixed-size, unencrypted emergency telemetry rather than general-purpose conversational agents.
+
+In this paper, we present and systematically evaluate the \textbf{Audio Handshake Protocol (AHP)}, an application-layer standard enabling deterministic, encrypted, machine-to-machine (M2M) data exchange over unmodified voice channels. Our primary contributions are:
+\begin{enumerate}
+    \item \textbf{Complete Voice-AI In-Band Protocol:} We formalize a six-state finite state machine (FSM) integrating a language-independent dual-tone Goertzel handshake ($<50\,$ms nominal detection), silent human fallback, ephemeral X25519 + HKDF-SHA256 + AEAD end-to-end encryption, CBOR+zlib packing, 12-byte CRC-32 framing, and selective \texttt{RESUME\_REQUEST} recovery.
+    \item \textbf{Cross-Codec Empirical Evaluation Across Nine Real Codecs:} Using a reproducible \texttt{ffmpeg}-backed testbed spanning PCM, G.711 ($\mu$/A-law)~\cite{itut_g711}, Opus (16/24/32\,kbps)~\cite{rfc6716opus}, and cellular AMR-WB (12.65/15.85/23.85\,kbps)~\cite{3gpp_ts26171}, we quantify the trade-off between non-coherent M-FSK and differential OFDM with and without Reed--Solomon (RS) FEC~\cite{reed1960polynomial}, revealing the exact ACELP bitrate threshold governing phase-coherent modulations on VoLTE.
+    \item \textbf{Quantified Selective ARQ and E2E Gains:} We measure packet-loss resilience of \texttt{RESUME\_REQUEST} versus full restart ($68.4\%$--$94.5\%$ mean wire-byte reduction at $10$--$20\%$ loss) and compare end-to-end audio sessions against a transparent analytical spoken Voice AI baseline ($5.03\times$--$22.35\times$ faster across realistic payloads).
+    \item \textbf{Open Reproducible Testbed and Interactive Studio:} We provide a Python reference implementation verified by 173 automated tests, a fast batched benchmark suite ($30.39\,$s total runtime), playable call recordings, and an offline FastAPI/WebSocket visual studio (\emph{AHP Live Studio}) with real-time FFT spectrogram rendering and live fault injection.
+\end{enumerate}
+
+\section{Background and Related Work}
+
+\subsection{Voice-Band Data and Telephony Standards}
+Classical PSTN data modems and facsimile systems negotiate sessions in band via ITU-T V.8~\cite{itut_v8} tones and rely on ITU-T V.152~\cite{itut_v152} gateway mechanisms to switch VoIP calls into transparent G.711~\cite{itut_g711} pass-through. This approach requires cooperation from intermediate media gateways; without pass-through, speech codecs optimized via linear prediction (SILK/CELP/ACELP) aggressively distort non-speech phase and harmonic structures. AHP operates strictly end to end at the voice-agent application layer, assuming no gateway awareness or codec renegotiation privileges.
+
+\subsection{Cellular In-Band Modems (3GPP eCall)}
+The 3GPP eCall specification~\cite{3gpp_ts26267} and its foundational design~\cite{werner2009ecall} transmit a fixed Minimum Set of Data (MSD) from an in-vehicle system to a public-safety answering point over AMR and AMR-WB cellular voice channels before restoring human voice. While eCall proves the viability of in-band data over ACELP vocoders, it is engineered for unidirectional, unencrypted, fixed-length emergency packets rather than bidirectional, encrypted, variable-length JSON records negotiated dynamically between autonomous AI agents.
+
+\subsection{Cryptographic Authentication over Voice Channels}
+AuthLoop~\cite{reaves2016authloop} demonstrated end-to-end cryptographic authentication over telephony voice channels using a custom audio modem, highlighting the harsh realities of vocoder distortion and narrow passbands. AHP shares AuthLoop's commitment to application-layer security over unmodified voice paths, extending the design from call authentication to general-purpose encrypted payload transport with selective ARQ, explicit human-fallback FSM semantics, and benchmarking across modern VoIP (Opus) and cellular HD-Voice (AMR-WB) codecs.
+
+\subsection{Data-over-Sound for AI Voice Agents}
+The open-source \texttt{ggwave} library~\cite{gerganov_ggwave} provides lightweight FSK acoustic transmission designed primarily for speaker--microphone air gaps. Built atop \texttt{ggwave}, GibberLink~\cite{starkov2025gibberlink} demonstrated two AI voice agents transitioning from speech to acoustic chirps. Table~\ref{tab:related_work} contrasts AHP against these predecessors across five systems requirements essential for production telephony deployments.
+
+\begin{table*}[t]
+\centering
+\caption{Comparison of AHP with Existing Voice-Band and AI-to-AI Audio Communication Systems}
+\label{tab:related_work}
+\setlength{\tabcolsep}{5pt}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+\textbf{Capability} & \textbf{ITU-T V.8 / V.152~\cite{itut_v8,itut_v152}} & \textbf{3GPP eCall~\cite{3gpp_ts26267,werner2009ecall}} & \textbf{GibberLink (\texttt{ggwave})~\cite{starkov2025gibberlink,gerganov_ggwave}} & \textbf{AHP (This Work)} \\
+\midrule
+In-band non-verbal handshake & Yes (gateway-assisted) & Yes (push tone) & No (spoken English prompt) & \textbf{Yes (dual-tone Goertzel, $<50\,$ms nom.)} \\
+Silent fallback to human speech & Partial (modem timeout) & Yes (returns to operator) & No (verbal negotiation) & \textbf{Yes (formal FSM + cooldown)} \\
+E2E authenticated encryption & No & No & No & \textbf{Yes (X25519 + ChaCha20 / AES-GCM)} \\
+Selective frame resumption & Varies by upper layer & Fixed HARQ for MSD & No & \textbf{Yes (\texttt{RESUME\_REQUEST} by \texttt{SEQ\_NUM})} \\
+Arbitrary structured payloads & Yes (stream) & No (fixed MSD) & Small text messages & \textbf{Yes (CBOR + zlib + CRC-32 frames)} \\
+Lossy codec evaluation & Primarily G.711 & AMR / AMR-WB & No (free-field focus) & \textbf{PCM, G.711, Opus, AMR-WB (9 codecs)} \\
+\bottomrule
+\end{tabular}%
+}
+\end{table*}
+
+\section{Threat Model and Design Goals}
+
+\subsection{Threat Model}
+We assume two legitimate AI voice agents communicate across a standard telephony path traversed by untrusted or passive intermediaries (SIP proxies, recording appliances, trunk taps, or third-party transcription services).
+\begin{itemize}
+    \item \emph{In-scope adversaries:} (1) Passive eavesdroppers recording RTP/PSTN media streams to harvest PII, tokens, or booking details; (2) transient acoustic interference, background noise, DTMF keypresses, and human speech that must not falsely trigger modem switching; and (3) accidental packet corruption or burst loss introduced by VoIP jitter buffers or cellular radio fades.
+    \item \emph{Out-of-scope / non-goals:} Unauthenticated ephemeral X25519 prevents passive interception (providing confidentiality and forward secrecy against recorded calls) but does \emph{not} by itself authenticate peer identity against an active man-in-the-middle (MITM) capable of injecting synthetic audio into the call. Binding AHP session keys to caller identity (e.g., via STIR/SHAKEN certificates or trust-on-first-use pins) is left for future work (Section~\ref{sec:discussion}).
+\end{itemize}
+
+\subsection{Design Targets}
+Derived from the AHP architectural specification, the protocol targets five quantitative objectives:
+\begin{enumerate}
+    \item \emph{Low-latency detection:} Identify the in-band handshake signature in $<50\,$ms from tone onset with negligible false positives on speech, noise, and DTMF.
+    \item \emph{Fast pipeline switching:} Suspend the conversational ASR/LLM/TTS path and route PCM frames to the software modem in $<100\,$ms.
+    \item \emph{Passband compliance:} Confine all handshake, synchronization, and modulated energy inside $300$--$3400\,$Hz.
+    \item \emph{Cryptographic integrity and confidentiality:} Protect all data-plane frames with modern AEAD encryption and fast CRC-32 rejection before decryption.
+    \item \emph{Clean teardown:} Restore normal conversational audio in $<50\,$ms upon \texttt{EOF}/\texttt{EOF\_ACK} completion or negotiation timeout.
+\end{enumerate}
+
+\section{AHP Protocol Architecture}
+
+\subsection{Finite State Machine and Timer Harmonization}
+AHP defines a six-state finite state machine (\texttt{IDLE\_VOICE}, \texttt{HANDSHAKE\_WAIT}, \texttt{KEY\_EXCHANGE}, \texttt{DATA\_TRANSFER}, \texttt{RESUME\_REQUEST}, and \texttt{DISCONNECT\_TO\_VOICE}) summarized in Table~\ref{tab:fsm}. Entering data mode requires mutual acoustic confirmation; any timeout or unrecoverable error returns the channel cleanly to \texttt{IDLE\_VOICE}.
+
+We explicitly separate two timers to resolve ambiguity across heterogeneous network topologies:
+\begin{itemize}
+    \item \emph{Handshake ACK window ($T_{\mathrm{ack}}$):} Defaults to $500\,$ms in the specification, bounding the per-attempt wait for a remote \texttt{ACK} dual-tone. For high-RTT transcontinental PSTN or satellite hops where one-way mouth-to-ear latency can exceed $200\,$ms, $T_{\mathrm{ack}}$ is configurable as a session parameter.
+    \item \emph{Retry cooldown ($T_{\mathrm{cooldown}}$):} Defaults to $10\,$s after a failed handshake attempt (e.g., when speaking to a human), preventing repetitive audible probing tones during natural conversation.
+\end{itemize}
+
+\begin{table*}[t]
+\centering
+\caption{AHP Six-State Finite State Machine}
+\label{tab:fsm}
+\setlength{\tabcolsep}{6pt}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}llll@{}}
+\toprule
+\textbf{State} & \textbf{Input Event} & \textbf{Action} & \textbf{Next State} \\
+\midrule
+\texttt{IDLE\_VOICE} & Structured data trigger or \texttt{PROBE} tone & Emit \texttt{PROBE} or start ACK response & \texttt{HANDSHAKE\_WAIT} \\
+\texttt{HANDSHAKE\_WAIT} & Valid \texttt{ACK} within $T_{\mathrm{ack}}$ & Mute ASR/TTS; route PCM to software modem & \texttt{KEY\_EXCHANGE} \\
+\texttt{HANDSHAKE\_WAIT} & Timeout ($>T_{\mathrm{ack}}$) or acoustic failure & Trigger $T_{\mathrm{cooldown}}$; preserve conversational voice & \texttt{IDLE\_VOICE} \\
+\texttt{KEY\_EXCHANGE} & Mutual X25519 public keys verified & Derive directional HKDF-SHA256 AEAD keys & \texttt{DATA\_TRANSFER} \\
+\texttt{DATA\_TRANSFER} & \texttt{DATA} frame RX / TX & Encode/decode encrypted framed chunks & \texttt{DATA\_TRANSFER} \\
+\texttt{DATA\_TRANSFER} & CRC/FEC failure or missing \texttt{SEQ\_NUM} & Emit \texttt{RESUME\_REQUEST} carrying $i_{\mathrm{miss}}$ & \texttt{RESUME\_REQUEST} \\
+\texttt{RESUME\_REQUEST} & Index $i_{\mathrm{miss}}$ received by sender & Retransmit strictly from $i_{\mathrm{miss}}$ onward & \texttt{DATA\_TRANSFER} \\
+\texttt{DATA\_TRANSFER} & All frames ACKed or controlled abort & Exchange \texttt{EOF} / \texttt{EOF\_ACK}; flush buffers & \texttt{DISCONNECT\_TO\_VOICE} \\
+\texttt{DISCONNECT\_TO\_VOICE} & Audio pipeline restored & Unmute voice; inject decoded JSON into agent & \texttt{IDLE\_VOICE} \\
+\bottomrule
+\end{tabular}%
+}
+\end{table*}
+
+\subsection{In-Band Acoustic Handshake and Goertzel Detector}
+To avoid language dependence and LLM-layer prompt injection, AHP performs peer discovery purely in the acoustic domain using two orthogonal dual-tone signatures sampled at $f_s = 16\,\mathrm{kHz}$ with duration $80\,$ms and short cosine fade-in/fade-out tapers:
+\begin{align}
+    \mathcal{F}_{\mathrm{PROBE}} &= \{1875.0,\, 2625.0\}\,\mathrm{Hz} \quad (\text{DFT bins } 30,\, 42), \\
+    \mathcal{F}_{\mathrm{ACK}}   &= \{2125.0,\, 2875.0\}\,\mathrm{Hz} \quad (\text{DFT bins } 34,\, 46).
+\end{align}
+For analysis window size $N = 256$ ($16\,$ms, bin spacing $\Delta f = 62.5\,$Hz) and hop $H = 128$ ($8\,$ms), every signaling tone aligns exactly to integer DFT bins, eliminating spectral leakage. Frequencies are chosen to avoid all standard DTMF row/column pairs and low-order vowel formant harmonics.
+
+The receiver executes a Hann-windowed Goertzel filter bank~\cite{goertzel1958algorithm} evaluating $\mathcal{F}_{\mathrm{PROBE}}$, $\mathcal{F}_{\mathrm{ACK}}$, and seven interspersed guard bins $\mathcal{F}_{\mathrm{guard}} = \{1625, 2000, 2250, 2375, 2500, 2750, 3000\}\,$Hz. Let $P(f)$ denote the normalized bin power of a candidate dual-tone pair $(f_1, f_2)$ in the current window and $E_{\mathrm{tot}}$ the total window energy (computed via Parseval's identity). A frame triggers a candidate hit if and only if four criteria hold simultaneously:
+\begin{align}
+    \frac{P(f_1) + P(f_2)}{E_{\mathrm{tot}}} &\ge \rho_{\min} = 0.28, \label{eq:energy_ratio} \\
+    10\log_{10}\!\frac{\min(P(f_1), P(f_2))}{\max(P_{\mathrm{guard}}, P_{\mathrm{opp}})} &\ge \gamma_{\min} = 8.5\,\mathrm{dB}, \label{eq:prominence} \\
+    \left|10\log_{10}\!\frac{P(f_1)}{P(f_2)}\right| &< 8.0\,\mathrm{dB}, \label{eq:balance}
+\end{align}
+where $P_{\mathrm{guard}}$ is the peak guard-bin power and $P_{\mathrm{opp}}$ is the peak power of the opposing signaling tone. Requiring $K = 2$ consecutive confirming windows suppresses impulsive transients while yielding a nominal onset-to-decision latency of $24.0\,$ms ($N + H$ samples), comfortably below the $50\,$ms target.
+
+\subsection{Pluggable Physical Layer and Reed--Solomon FEC}
+Because speech codecs vary drastically in waveform fidelity---from $64\,$kbps companded PCM (G.711) to $12.65\,$kbps algebraic code-excited linear prediction (AMR-WB)---AHP abstracts modulation behind a uniform \texttt{BaseModem} interface. Every transmitted burst begins with a Tukey-tapered linear FM chirp preamble sweeping $500 \rightarrow 2800\,$Hz over $40\,$ms followed by an $8\,$ms guard interval. Normalized FFT cross-correlation against this known chirp recovers sample-accurate burst timing even in the presence of codec lookahead delays, resampling shifts, or network jitter.
+
+We evaluate four physical-layer configurations confined within $562.5$--$2812.5\,$Hz:
+\begin{itemize}
+    \item \textbf{\texttt{mfsk} (16-FSK Robust):} Single-tone non-coherent 16-FSK spanning $625$--$2500\,$Hz ($125\,$Hz orthogonal spacing, $8\,$ms active + $1\,$ms guard, $4\,$bits/symbol, \textbf{$444.4\,$bps} raw). Because only a single sinusoid occupies each symbol interval, it minimizes peak-to-average power ratio (PAPR) and tolerates severe vocoder phase distortion.
+    \item \textbf{\texttt{mfsk\_fast} ($2{\times}8$-FSK):} Dual-band non-coherent 8-FSK transmitting simultaneously in a lower band ($625$--$1500\,$Hz) and upper band ($1875$--$2750\,$Hz) separated by a $375\,$Hz guard gap ($6\,$bits/symbol, \textbf{$666.7\,$bps} raw).
+    \item \textbf{\texttt{ofdm\_dbpsk} (D-OFDM DBPSK):} Time-differential BPSK across $20$ active subcarriers in $562.5$--$2812.5\,$Hz ($N_{\mathrm{fft}}=256$, cyclic prefix $N_{\mathrm{cp}}=64$, \textbf{$1000.0\,$bps} raw). A deterministic pseudo-random BPSK reference symbol anchors differential demodulation so static channel phase cancels without pilots. Time-domain symbols undergo RMS normalization and gentle $\tanh$ soft clipping ($\text{peak}=0.78$) to curb PAPR before lossy coding.
+    \item \textbf{\texttt{ofdm\_dqpsk} (D-OFDM DQPSK):} Gray-coded differential QPSK across the same $20$ subcarriers (\textbf{$2000.0\,$bps} raw).
+\end{itemize}
+
+Prior to modulation, each burst prepends a 2-byte big-endian length header (protected independently when FEC is enabled) and optionally encodes the frame with a shortened Reed--Solomon~\cite{reed1960polynomial} code over $\mathrm{GF}(2^8)$ (primitive polynomial \texttt{0x11D}, $n_{\mathrm{sym}}=6$ parity bytes per block, correcting up to $t=3$ corrupted bytes per block via Berlekamp--Massey, Chien search, and Forney error evaluation).
+
+\subsection{E2E Encryption, Compact Packing, Framing, and Selective ARQ}
+During \texttt{KEY\_EXCHANGE}, both agents exchange ephemeral 32-byte X25519 public keys~\cite{rfc7748x25519} over the audio modem. Both derive independent directional 32-byte TX and RX keys via HKDF-SHA256~\cite{rfc5869hkdf} bound to the handshake transcript salt, eliminating cross-direction nonce reuse. Structured payloads are serialized with CBOR~\cite{rfc8949cbor}, optionally compressed with \texttt{zlib} (level 9), and encrypted with monotonic 12-byte nonces under either \texttt{ChaCha20-Poly1305}~\cite{rfc8439chacha} or \texttt{AES-256-GCM}~\cite{nist80038d}. Associated authenticated data (AAD) binds the protocol version, cipher identifier, and PHY mode string (\texttt{AHP-v1|cipher|phy}).
+
+\begin{table}[t]
+\centering
+\caption{AHP Binary Frame Format (12-Byte Fixed Header, Big-Endian)}
+\label{tab:frame_format}
+\setlength{\tabcolsep}{4pt}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{@{}lcl@{}}
+\toprule
+\textbf{Field} & \textbf{Length} & \textbf{Description} \\
+\midrule
+\texttt{MAGIC} & 1 B & Frame delimiter constant (\texttt{0xA4}) \\
+\texttt{FRAME\_TYPE} & 1 B & \texttt{DATA}, \texttt{ACK}, \texttt{RESUME\_REQ}, \texttt{KEY\_EXCH}, \texttt{EOF}, \texttt{EOF\_ACK} \\
+\texttt{SEQ\_NUM} & 2 B & Fragment sequence index (\texttt{0x0000}--\texttt{0xFFFF}) \\
+\texttt{TOTAL\_SEQS} & 2 B & Total fragments comprising encrypted message \\
+\texttt{PAYLOAD\_LEN} & 2 B & Length $N$ of fragment payload in bytes \\
+\texttt{CHECKSUM} & 4 B & CRC-32 over 8-byte header prefix + payload \\
+\texttt{PAYLOAD} & $N$ B & Encrypted fragment (default chunk size $40\,$B) \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+Encrypted ciphertexts are fragmented into discrete frames using the 12-byte header in Table~\ref{tab:frame_format}. On the receiver, CRC-32 verification rejects corrupted bursts immediately before payload reassembly or AEAD decryption. Whenever a frame fails synchronization, FEC decoding, or CRC-32 validation, the receiver transitions to \texttt{RESUME\_REQUEST} and emits a 12-byte control frame carrying the missing \texttt{SEQ\_NUM}. Unlike naive stop-and-restart schemes, the sender resumes strictly from the requested index. Once all fragments arrive, the receiver verifies the AEAD tag, decompresses CBOR, exchanges \texttt{EOF}/\texttt{EOF\_ACK}, clears transient buffers, and injects the exact structured dictionary into the agent's working memory.
+
+\section{Reference Implementation and Testbed}
+
+We implemented the complete AHP stack in Python (approximately $16\,$kHz canonical \texttt{float32} PCM throughout) with modular packages for handshake detection (\texttt{ahp/handshake.py}), RS FEC and modems (\texttt{ahp/phy/}), cryptography and framing (\texttt{ahp/crypto.py}, \texttt{ahp/framing.py}), FSM control (\texttt{ahp/protocol.py}), batch end-to-end execution (\texttt{ahp/agent.py}), and real-time event streaming (\texttt{ahp/streaming.py}).
+
+\paragraph{Realistic Telephony Channel Harness}
+\texttt{TelephonyChannel} (\texttt{ahp/channel/}) applies a 4th-order zero-phase Butterworth bandpass filter ($300$--$3400\,$Hz), real codec transcoding via \texttt{ffmpeg} subprocesses using temporary files to avoid platform pipe deadlocks, calibrated AWGN/pink noise, 20\,ms RTP packet loss with zero/PLC concealment, and delay/jitter padding. Nine codec profiles are evaluated: uncompressed \texttt{pcm}, \texttt{g711\_ulaw}, \texttt{g711\_alaw} (8\,kHz companded), \texttt{opus\_16k}, \texttt{opus\_24k}, \texttt{opus\_32k} (\texttt{libopus}, VoIP mode, 20\,ms frames), and cellular \texttt{amrwb\_12.65k}, \texttt{amrwb\_15.85k}, \texttt{amrwb\_23.85k} (\texttt{libvo\_amrwbenc} in 3GPP \texttt{.3gp} containers).
+
+\paragraph{Batched Evaluation and Automated Verification}
+To eliminate thousands of repeated \texttt{ffmpeg} invocations during parameter sweeps, the benchmark suite concatenates trial bursts per \texttt{(codec, phy, fec)} configuration separated by $60\,$ms silence guards, prepends an orthogonal down-chirp ($2800 \rightarrow 500\,$Hz) for unambiguous codec-delay alignment, transcodes once, slices trials back out, and injects calibrated AWGN. All four experiments execute in \textbf{$30.39\,$s} end to end. A comprehensive \texttt{pytest} suite verifies all layers (\textbf{173 passed tests} covering codecs, Goertzel detection, RS error correction, PHY round-trips, X25519/AEAD tamper rejection, CRC-32 corruption, streaming events, web API, and real-codec E2E sessions including AMR-WB).
+
+\paragraph{AHP Live Studio}
+To facilitate interactive inspection and demonstration, we built a 100\% offline FastAPI + WebSocket visual studio (\texttt{web/server.py}, zero external CDN dependencies) supporting synchronized Web Audio API playback, an in-browser radix-2 FFT waterfall spectrogram ($0$--$4000\,$Hz), a live 6-state FSM diagram, Goertzel tone-bin power bars, X25519 fingerprint readouts, encrypted frame status grid, mid-transfer \emph{Drop Next Frame} fault injection, and a gallery serving the paper's generated vector PDF figures.
+
+\section{Experimental Evaluation}
+
+\subsection{Acoustic Handshake Performance and False Positives}
+\label{sec:exp_handshake}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.92\textwidth]{fig1_handshake_roc_latency.pdf}
+\caption{Experiment 1 --- AHP dual-tone handshake performance across six real voice codecs ($N=40$ trials per SNR point, Probe $1875/2625\,$Hz, ACK $2125/2875\,$Hz). (a)~True positive rate (TPR) versus channel SNR. (b)~Onset-to-detection latency relative to the $50\,$ms specification threshold. (c)~False-positive stress test across synthetic speech, pink/white noise, and the 16-key DTMF matrix.}
+\label{fig:handshake}
+\end{figure*}
+
+Figure~\ref{fig:handshake} evaluates Goertzel handshake detection over six codecs across SNR $\in [-5, 30]\,$dB ($N=40$ trials per point, 20 Probe + 20 ACK, bandpass filtered). On \texttt{pcm}, \texttt{g711\_ulaw}, \texttt{opus\_16k}, and \texttt{opus\_24k}, AHP achieves \textbf{$100.0\%$ TPR} at all SNRs $\ge 0\,$dB with zero Probe/ACK cross-confusion and a constant \textbf{$24.0\,$ms} mean and maximum latency at $\ge 10\,$dB (rising only slightly to $25.0$--$26.6\,$ms mean at $0\,$dB). On \texttt{amrwb\_23.85k}, TPR remains \textbf{$100.0\%$} across $0$--$30\,$dB with $25.12\,$ms mean and $32.0\,$ms max latency ($\ge 10\,$dB).
+
+On VoLTE's default \texttt{amrwb\_12.65k} mode, ACELP synthesis alters initial tone envelopes: TPR is $67.5\%$ at $0\,$dB, $95.0\%$ at $5\,$dB, and \textbf{$100.0\%$} from $10$ to $30\,$dB. Mean onset latency for $\ge 10\,$dB is $33.08\,$ms ($32.8\,$ms at $20\,$dB) and the 95th percentile is \textbf{$48.0\,$ms} (within spec), though a rare ACELP onset tail reaches $72.0\,$ms maximum. Rather than masking this outlier, we report it explicitly as an operational consideration for cellular-edge receivers. Across all negative stress tests---$60\,$s of multi-formant synthetic speech ($60$ windows), $30\,$s pink noise, $30\,$s white noise, and all $16$ standard DTMF digits (\texttt{0--9, *, \#, A--D})---the detector recorded \textbf{$0/136$ false positives ($0.0\%$ FPR, $0.0\,$FP/min)}.
+
+\subsection{Physical Layer Across Nine Voice Codecs and RS FEC}
+\label{sec:exp_phy}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.92\textwidth]{fig2_phy_codec_comparison.pdf}
+\caption{Experiment 2 --- Physical-layer comparison across nine real voice codecs (40-byte payload frames, RS $n_{\mathrm{sym}}=6$, $N=12$ paired trials per point). (a)--(b)~Effective goodput (bps) and packet error rate (PER) at $20\,$dB SNR with RS FEC across uncompressed, PSTN, VoIP, and VoLTE families. (c)~PER vs.\ SNR over Opus 24\,kbps with (solid) and without (dashed) FEC. (d)--(e)~BER vs.\ SNR over G.711 $\mu$-law and Opus 24\,kbps. (f)~Effective goodput vs.\ SNR over Opus 24\,kbps.}
+\label{fig:phy}
+\end{figure*}
+
+\begin{table*}[t]
+\centering
+\caption{Physical-Layer Goodput (bps) and PER (\%) at $20\,$dB SNR Across Nine Real Voice Codecs ($N=12$ Trials, $40\,$B Payload)}
+\label{tab:phy_codecs}
+\setlength{\tabcolsep}{4pt}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}llcccccccc@{}}
+\toprule
+\multirow{2}{*}{\textbf{Family}} & \multirow{2}{*}{\textbf{Codec}} & \multicolumn{2}{c}{\textbf{\texttt{mfsk} (444.4 bps raw)}} & \multicolumn{2}{c}{\textbf{\texttt{mfsk\_fast} (666.7 bps raw)}} & \multicolumn{2}{c}{\textbf{\texttt{ofdm\_dbpsk} (1000 bps raw)}} & \multicolumn{2}{c}{\textbf{\texttt{ofdm\_dqpsk} (2000 bps raw)}} \\
+\cmidrule(lr){3-4}\cmidrule(lr){5-6}\cmidrule(lr){7-8}\cmidrule(lr){9-10}
+& & No FEC & RS FEC & No FEC & RS FEC & No FEC & RS FEC & No FEC & RS FEC \\
+\midrule
+Uncomp. & PCM (16\,kHz) & 388.3 (0.0\%) & 318.7 (0.0\%) & 559.4 (0.0\%) & 458.5 (0.0\%) & 747.7 (0.0\%) & 629.9 (0.0\%) & 1194.0 (0.0\%) & \textbf{1039.0 (0.0\%)} \\
+PSTN & G.711 $\mu$-law & 388.3 (0.0\%) & 318.7 (0.0\%) & 559.4 (0.0\%) & 458.5 (0.0\%) & 747.7 (0.0\%) & 629.9 (0.0\%) & 1194.0 (0.0\%) & \textbf{1039.0 (0.0\%)} \\
+PSTN & G.711 A-law & 388.3 (0.0\%) & 318.7 (0.0\%) & 559.4 (0.0\%) & 458.5 (0.0\%) & 747.7 (0.0\%) & 629.9 (0.0\%) & 1194.0 (0.0\%) & \textbf{1039.0 (0.0\%)} \\
+VoIP & Opus 16\,kbps & 388.3 (0.0\%) & 318.7 (0.0\%) & 559.4 (0.0\%) & \textbf{458.5 (0.0\%)} & 373.8 (50.0\%) & 524.9 (16.7\%) & 0.0 (100.0\%) & 86.6 (91.7\%) \\
+VoIP & Opus 24\,kbps & 388.3 (0.0\%) & 318.7 (0.0\%) & 559.4 (0.0\%) & 458.5 (0.0\%) & 747.7 (0.0\%) & \textbf{629.9 (0.0\%)} & 895.5 (25.0\%) & 865.8 (16.7\%) \\
+VoIP & Opus 32\,kbps & 388.3 (0.0\%) & 318.7 (0.0\%) & 559.4 (0.0\%) & 458.5 (0.0\%) & 747.7 (0.0\%) & 629.9 (0.0\%) & 1094.5 (8.3\%) & \textbf{1039.0 (0.0\%)} \\
+VoLTE & AMR-WB 12.65k & 291.3 (25.0\%) & \textbf{318.7 (0.0\%)} & 373.0 (33.3\%) & 458.5 (0.0\%) & 0.0 (100.0\%) & 105.0 (83.3\%) & 0.0 (100.0\%) & 0.0 (100.0\%) \\
+VoLTE & AMR-WB 15.85k & 388.3 (0.0\%) & 318.7 (0.0\%) & 559.4 (0.0\%) & 458.5 (0.0\%) & 186.9 (75.0\%) & \textbf{577.4 (8.3\%)} & 0.0 (100.0\%) & 0.0 (100.0\%) \\
+VoLTE & AMR-WB 23.85k & 388.3 (0.0\%) & 318.7 (0.0\%) & 559.4 (0.0\%) & 458.5 (0.0\%) & 747.7 (0.0\%) & 629.9 (0.0\%) & 597.0 (50.0\%) & \textbf{952.4 (8.3\%)} \\
+\bottomrule
+\end{tabular}%
+}
+\end{table*}
+
+Figure~\ref{fig:phy} and Table~\ref{tab:phy_codecs} present the full $9 \times 4$ codec--modulation matrix at $20\,$dB SNR. Three clear operating regimes emerge:
+\begin{enumerate}
+    \item \emph{High-transparency links (PCM, G.711 $\mu$/A-law, Opus 32\,kbps):} \texttt{ofdm\_dqpsk} with RS FEC sustains \textbf{$1039.0\,$bps effective goodput with $0.0\%$ PER} ($3.26\times$ the goodput of 16-FSK).
+    \item \emph{Mid-bitrate VoIP (Opus 24\,kbps):} \texttt{ofdm\_dbpsk} achieves \textbf{$629.9\,$bps and $0.0\%$ PER}, while \texttt{ofdm\_dqpsk} degrades to $16.7\%$ PER under FEC ($25.0\%$ uncoded).
+    \item \emph{Low-bitrate VoIP and Cellular ACELP (Opus 16\,kbps, AMR-WB 12.65--23.85\,kbps):} The AMR-WB bitrate ladder directly exposes ACELP's phase distortion boundary. At \textbf{12.65\,kbps} (VoLTE HD-Voice default), \texttt{ofdm\_dbpsk} suffers $83.3\%$ PER ($100\%$ uncoded) and \texttt{ofdm\_dqpsk} collapses completely ($100\%$ PER). Adding RS FEC cuts \texttt{mfsk} PER from $25.0\%$ to \textbf{$0.0\%$} ($318.7\,$bps) and \texttt{mfsk\_fast} from $33.3\%$ to \textbf{$0.0\%$} ($458.5\,$bps). Stepping up to \textbf{15.85\,kbps} unlocks \texttt{ofdm\_dbpsk} ($75.0\% \rightarrow \mathbf{8.3\%}$ PER, \textbf{$577.4\,$bps} with RS FEC). Stepping further to \textbf{23.85\,kbps} unlocks \texttt{ofdm\_dqpsk} ($50.0\% \rightarrow \mathbf{8.3\%}$ PER, \textbf{$952.4\,$bps}) alongside error-free \texttt{ofdm\_dbpsk} ($629.9\,$bps, $0.0\%$ PER).
+\end{enumerate}
+
+\emph{Multi-frame retry caveat:} Although \texttt{mfsk\_fast} passed $12/12$ single 40-byte PHY frames over \texttt{amrwb\_12.65k}, in full 16-frame E2E encrypted stress runs (Section~\ref{sec:exp_e2e}), \texttt{mfsk} succeeded in $6/6$ sessions whereas dual-tone \texttt{mfsk\_fast} succeeded in $4/6$ due to rare deterministic ACELP codebook collisions when identical ciphertext bytes are retried verbatim. We therefore recommend single-tone \texttt{mfsk} as the conservative $100\%$-reliable default for \texttt{amrwb\_12.65k}.
+
+\subsection{Selective Resumption vs.\ Naive Full Restart}
+\label{sec:exp_arq}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.92\textwidth]{fig3_arq_resume_vs_restart.pdf}
+\caption{Experiment 3 --- AHP selective \texttt{RESUME\_REQUEST} versus naive restart-from-0 for a 20-fragment encrypted message ($N=200$ paired Monte Carlo trials/rate using exact wire lengths: \texttt{DATA}$=52\,$B, \texttt{RESUME\_REQUEST}$=12\,$B, \texttt{mfsk} burst $=1220\,$ms). Curves show medians with IQR shading; annotations report median savings at $20\%$ loss.}
+\label{fig:arq}
+\end{figure*}
+
+Figure~\ref{fig:arq} compares selective \texttt{RESUME\_REQUEST} against restarting transmission from \texttt{seq\_num=0} across frame-loss rates $p \in [0, 0.20]$ ($N=200$ paired common-random-number trials per point) parameterized with exact AHP wire sizes (\texttt{DATA} $= 52\,$B, \texttt{RESUME\_REQUEST} $= 12\,$B) and measured \texttt{mfsk} burst duration ($1220\,$ms). Under naive restart, the expected cost grows exponentially with message length because surviving an entire 20-frame run without loss has probability $(1-p)^{20}$. At $p=10\%$, selective resumption cuts \emph{mean} wire bytes from $3{,}835.3\,$B to \textbf{$1{,}210.2\,$B ($-68.4\%$)}, mean airtime from $93.18\,$s to \textbf{$29.70\,$s ($-68.1\%$)}, and retransmitted frames from $51.62$ to \textbf{$2.29$ ($-95.6\%$)}. At $p=20\%$, naive restart explodes to $25{,}329.2\,$B ($623.54\,$s, $445.02$ retx), whereas AHP finishes in \textbf{$1{,}385.0\,$B ($-94.5\%$)}, \textbf{$34.48\,$s ($-94.5\%$)}, and \textbf{$5.01$ retx ($-98.9\%$)}. Cross-checking with an actual audio-level \texttt{run\_ahp\_session()} over 21 frames with deterministic loss at frame \#10 confirmed the exact expected behavior: \texttt{RESUME\_REQUEST} sent \textbf{1} retransmission ($1{,}246\,$B, $30.77\,$s) versus \textbf{11} retransmissions for full restart ($1{,}766\,$B, $43.09\,$s; \textbf{$-90.9\%$} retransmissions).
+
+\subsection{End-to-End Performance, Compression, and Crypto Overhead}
+\label{sec:exp_e2e}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.88\textwidth]{fig4_e2e_ahp_vs_voice.pdf}
+\caption{Experiment 4 --- End-to-end measured AHP transaction duration over real G.711 $\mu$-law, Opus 24\,kbps, and AMR-WB 12.65\,kbps codecs versus the analytical spoken Voice AI baseline, alongside CBOR/zlib compression and analytical ASR exact-match degradation.}
+\label{fig:e2e}
+\end{figure*}
+
+\begin{table*}[t]
+\centering
+\caption{End-to-End Structured Payload Transfer: Measured Real-Codec AHP Sessions vs.\ Analytical Spoken Voice AI Baseline}
+\label{tab:e2e_results}
+\setlength{\tabcolsep}{5pt}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}lccccccc@{}}
+\toprule
+\textbf{Payload Scenario} & \textbf{JSON (B)} & \textbf{CBOR / +zlib (B)} & \textbf{Voice AI Baseline$^{\dagger}$} & \textbf{AMR-WB 12.65k (\texttt{mfsk})} & \textbf{Opus 24k (\texttt{ofdm\_dbpsk})} & \textbf{Max Speedup} & \textbf{AEAD} \\
+\midrule
+Small (KYC Token) & 130 & 111 / 119 ($0.915\times$) & 41.44\,s & 8.24\,s ($5.03\times$) & \textbf{4.45\,s} & \textbf{9.31$\times$} & 100\% \\
+Medium (Medical Booking) & 437 & 396 / 315 ($0.721\times$) & 94.98\,s & 14.33\,s ($6.63\times$) & \textbf{7.51\,s} & \textbf{12.65$\times$} & 100\% \\
+Large (Flight Itinerary) & 1{,}148 & 941 / 588 ($0.512\times$) & 263.49\,s & 22.83\,s ($11.54\times$) & \textbf{11.79\,s} & \textbf{22.35$\times$} & 100\% \\
+\bottomrule
+\end{tabular}%
+}
+\vspace{2pt}
+\par\noindent{\footnotesize $^{\dagger}$Analytical baseline: $150\,$WPM prose, $1.8\,$chars/s spelled alphanumeric codes, $1.9\,$s/turn ASR+LLM+TTS latency, and $2.5\,$s/turn read-back confirmation.}
+\end{table*}
+
+Table~\ref{tab:e2e_results} and Figure~\ref{fig:e2e} compare full audio-level AHP sessions (including \texttt{PROBE}/\texttt{ACK} handshake, X25519 key exchange, encrypted chunked transfer, and \texttt{EOF}/\texttt{EOF\_ACK} teardown) against a transparent analytical spoken Voice AI baseline ($150\,$WPM prose, $1.8\,$chars/s for spelled alphanumeric identifiers, $0.7\,$s ASR endpointing + $0.8\,$s LLM + $0.4\,$s TTS time-to-first-byte per turn, and $2.5\,$s/turn read-back confirmation). Even on cellular \texttt{amrwb\_12.65k} with conservative \texttt{mfsk}, AHP delivers \textbf{$5.03\times$} to \textbf{$11.54\times$} speedups with $100\%$ exact AEAD-verified recovery. Using \texttt{ofdm\_dbpsk} over \texttt{opus\_24k}, transaction time drops to \textbf{$4.45\,$s ($9.31\times$)} for KYC tokens, \textbf{$7.51\,$s ($12.65\times$)} for medical appointments, and \textbf{$11.79\,$s ($22.35\times$)} for a multi-leg flight itinerary ($1{,}148\,$B JSON $\rightarrow$ $588\,$B CBOR+zlib, $0.512\times$). Note that \texttt{zlib} slightly expands the tiny $111\,$B CBOR KYC token to $119\,$B, motivating opportunistic compression (falling back to raw CBOR when compressed output is not smaller).
+
+Across all successful E2E runs, CPU context-switch latency (\texttt{HANDSHAKE\_WAIT} $\rightarrow$ \texttt{KEY\_EXCHANGE}) measured \textbf{$0.033$--$0.040\,$ms} (spec $<100\,$ms), and disconnect latency (\texttt{EOF} $\rightarrow$ \texttt{IDLE\_VOICE}) measured \textbf{$0.005$--$0.009\,$ms} (spec $<50\,$ms). In 2{,}000-iteration AEAD micro-benchmarks, \texttt{AES-256-GCM} achieved $0.538/0.509\,\mu\mathrm{s}$ (enc/dec at $150\,$B), $0.629/0.607\,\mu\mathrm{s}$ ($500\,$B), and $0.788/0.791\,\mu\mathrm{s}$ ($1500\,$B), versus \texttt{ChaCha20-Poly1305} at $0.757/0.713\,\mu\mathrm{s}$ ($150\,$B), $0.901/0.880\,\mu\mathrm{s}$ ($500\,$B), and $1.308/1.256\,\mu\mathrm{s}$ ($1500\,$B). Both ciphers incur under $3\,\mu\mathrm{s}$ round-trip---less than $0.003\%$ of a single acoustic burst duration.
+
+\subsection{End-to-End Call Spectrogram and Human Fallback}
+\label{sec:exp_demo}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.92\textwidth]{fig5_call_spectrogram.pdf}
+\caption{Experiment 5 --- Annotated waveform and spectrogram of a complete audio-level AHP call (\texttt{demo\_ahp\_call.wav}, $19.42\,$s, real Opus 24\,kbps, 16-FSK + RS FEC) showing synthetic voice intro/outro, dual-tone handshake, chirp-synced X25519 key exchange, encrypted fragments, deterministic burst loss at Frame \#8 triggering \texttt{RESUME\_REQUEST} at $14.56\,$s, and clean teardown back to \texttt{IDLE\_VOICE}.}
+\label{fig:spectrogram}
+\end{figure*}
+
+Figure~\ref{fig:spectrogram} visualizes a complete recorded call (\texttt{demo\_ahp\_call.wav}, $19.42\,$s) over real \texttt{opus\_24k} with \texttt{mfsk} carrying a $532\,$B booking record ($367\,$B after CBOR+zlib, $10$ fragments). Key timeline milestones align cleanly with the FSM:
+\begin{itemize}
+    \item $0.00$--$0.95\,$s (\texttt{IDLE\_VOICE}): Natural-band synthetic speech intro below $1.5\,$kHz.
+    \item $0.95$--$1.30\,$s (\texttt{HANDSHAKE\_WAIT}): Parallel dual-tone \texttt{PROBE} and \texttt{ACK} lines inside the passband; detected in \textbf{$24.0\,$ms}, switching into modem mode in \textbf{$0.141\,$ms}.
+    \item $1.30$--$3.48\,$s (\texttt{KEY\_EXCHANGE}): Mutual X25519 public-key bursts, each led by its diagonal $500 \rightarrow 2800\,$Hz synchronization chirp.
+    \item $3.48$--$18.47\,$s (\texttt{DATA\_TRANSFER} / \texttt{RESUME\_REQUEST}): Encrypted frames confined inside $300$--$3400\,$Hz. Deterministic burst loss at Frame \#8 creates a visible silence gap followed by \texttt{RESUME\_REQUEST} at $14.56\,$s and single-frame recovery at $15.08\,$s ($11$ sent frames, $1$ retransmission, $691\,$B total wire bytes, \texttt{exact\_payload\_match=True}, \texttt{aead\_verified=True}).
+    \item $18.47$--$19.42\,$s (\texttt{DISCONNECT\_TO\_VOICE} $\rightarrow$ \texttt{IDLE\_VOICE}): Clean teardown in \textbf{$0.008\,$ms} followed immediately by conversational speech outro.
+\end{itemize}
+In the companion human-fallback recording (\texttt{demo\_human\_fallback.wav}, $2.56\,$s), a simulated human responds naturally to \texttt{PROBE} without emitting \texttt{ACK}; the initiator times out at $1.61\,$s, activates cooldown, and returns transparently to \texttt{IDLE\_VOICE} (\texttt{fallback\_to\_voice=True}, \texttt{success=False}).
+
+\section{Discussion, Limitations, and Future Work}
+\label{sec:discussion}
+
+\paragraph{Acoustic Front-Ends and Live Networks}
+Our harness uses real \texttt{ffmpeg} codecs, bandpass filtering, calibrated noise, and RTP loss modeling, but does not yet incorporate adaptive WebRTC acoustic echo cancellation (AEC), noise suppression (NS), automatic gain control (AGC), discontinuous transmission (DTX), or live carrier VoLTE paths. Because aggressive NS filters can attenuate stationary tones, evaluating chirp-modulated handshake alternatives and conducting live PSTN/WebRTC field trials are immediate priorities.
+
+\paragraph{Analytical Voice Baseline}
+To ensure strict reproducibility without vendor-specific API variability, our spoken Voice AI baseline uses an explicit analytical timing model. Future benchmarking should pair AHP against measured live ASR/TTS cascades across multiple languages and real human-recorded speech corpora (e.g., LibriSpeech) to refine both latency comparisons and real-world FPR bounds.
+
+\paragraph{Adaptive Rate Negotiation and Retry Scrambling}
+The sharp AMR-WB phase-coherence threshold uncovered in Section~\ref{sec:exp_phy} motivates embedding a lightweight codec-capability/SNR probe inside \texttt{KEY\_EXCHANGE} so agents automatically select \texttt{mfsk} on low-bitrate cellular links, \texttt{ofdm\_dbpsk} on Opus 24\,kbps or AMR-WB 15.85\,kbps, and \texttt{ofdm\_dqpsk} on G.711, Opus 32\,kbps, or AMR-WB 23.85\,kbps. Similarly, applying a deterministic per-retry whitening mask can eliminate rare ACELP codebook collisions observed with \texttt{mfsk\_fast} at $12.65\,$kbps.
+
+\paragraph{Active MITM Protection and Real-Time Constraints}
+While ephemeral X25519 + AEAD defeats passive call recording, defending against active audio-injecting attackers requires binding the session key transcript to authenticated caller identity (e.g., STIR/SHAKEN certificates or out-of-band pinning). Finally, the $72.0\,$ms worst-case onset tail observed on \texttt{amrwb\_12.65k} suggests evaluating shorter dual-tone frames or redundant harmonic detection specifically for low-bitrate cellular links.
+
+\section{Conclusion}
+
+We presented the Audio Handshake Protocol (AHP), an encrypted, language-independent in-band link and transport layer for machine-to-machine communication between AI voice agents over unmodified telephony channels. Across nine real voice codecs, AHP achieves $0.0\%$ false positives on speech, noise, and DTMF; $24.0\,$ms detection on PCM, G.711, and Opus ($33.1\,$ms mean on VoLTE AMR-WB 12.65\,kbps); up to $1039.0\,$bps error-free goodput on G.711/Opus 32\,kbps; quantitative characterization of the AMR-WB ACELP phase threshold ($12.65 \rightarrow 15.85 \rightarrow 23.85\,$kbps); $68.4\%$--$94.5\%$ mean byte savings via selective \texttt{RESUME\_REQUEST}; and $5.03\times$--$22.35\times$ faster structured payload transfers than an analytical spoken Voice AI baseline, all protected by verified E2E AEAD encryption.
+
+\section*{Artifact Availability}
+The Python reference implementation, 173-test \texttt{pytest} suite, batched benchmark scripts, generated CSV/JSON summaries, vector PDF figures, recorded demo WAV files, and offline \emph{AHP Live Studio} web interface are publicly available under the Apache License 2.0 at \url{https://github.com/nachovoss/ahp-protocol}.
+
+\bibliographystyle{IEEEtran}
+\bibliography{references}
+
+\end{document}

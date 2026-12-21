@@ -1,0 +1,87 @@
+{
+  "voice_baseline_assumptions": {
+    "prose_wpm": 150,
+    "alnum_spell_chars_per_s": 1.8,
+    "asr_endpointing_s": 0.7,
+    "llm_inference_s": 0.8,
+    "tts_ttfb_s": 0.4,
+    "confirm_readback_s_per_turn": 2.5,
+    "asr_cer_model": "0.001 + 0.35 / (1 + exp(0.24 * (snr_db - 1.5)))"
+  },
+  "compression": [
+    {
+      "payload": "small_kyc",
+      "json_bytes": 130,
+      "cbor_bytes": 111,
+      "cbor_zlib_bytes": 119,
+      "cbor_ratio_vs_json": 0.854,
+      "cbor_zlib_ratio_vs_json": 0.915
+    },
+    {
+      "payload": "medium_medical",
+      "json_bytes": 437,
+      "cbor_bytes": 396,
+      "cbor_zlib_bytes": 315,
+      "cbor_ratio_vs_json": 0.906,
+      "cbor_zlib_ratio_vs_json": 0.721
+    },
+    {
+      "payload": "large_flight",
+      "json_bytes": 1148,
+      "cbor_bytes": 941,
+      "cbor_zlib_bytes": 588,
+      "cbor_ratio_vs_json": 0.82,
+      "cbor_zlib_ratio_vs_json": 0.512
+    }
+  ],
+  "ciphers": [
+    {
+      "cipher": "chacha20",
+      "payload_bytes": 150,
+      "iterations": 2000,
+      "encrypt_us_per_op": 0.757,
+      "decrypt_us_per_op": 0.713,
+      "roundtrip_us_per_op": 1.47
+    },
+    {
+      "cipher": "chacha20",
+      "payload_bytes": 500,
+      "iterations": 2000,
+      "encrypt_us_per_op": 0.901,
+      "decrypt_us_per_op": 0.88,
+      "roundtrip_us_per_op": 1.781
+    },
+    {
+      "cipher": "chacha20",
+      "payload_bytes": 1500,
+      "iterations": 2000,
+      "encrypt_us_per_op": 1.308,
+      "decrypt_us_per_op": 1.256,
+      "roundtrip_us_per_op": 2.563
+    },
+    {
+      "cipher": "aesgcm",
+      "payload_bytes": 150,
+      "iterations": 2000,
+      "encrypt_us_per_op": 0.538,
+      "decrypt_us_per_op": 0.509,
+      "roundtrip_us_per_op": 1.047
+    },
+    {
+      "cipher": "aesgcm",
+      "payload_bytes": 500,
+      "iterations": 2000,
+      "encrypt_us_per_op": 0.629,
+      "decrypt_us_per_op": 0.607,
+      "roundtrip_us_per_op": 1.236
+    },
+    {
+      "cipher": "aesgcm",
+      "payload_bytes": 1500,
+      "iterations": 2000,
+      "encrypt_us_per_op": 0.788,
+      "decrypt_us_per_op": 0.791,
+      "roundtrip_us_per_op": 1.579
+    }
+  ]
+}

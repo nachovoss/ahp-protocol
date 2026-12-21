@@ -1,0 +1,25 @@
+# Python virtual environments and caches
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+dist/
+build/
+.coverage
+
+# LaTeX build intermediates (keep main.pdf, figures/, and ahp_paper_overleaf.zip)
+paper/*.log
+paper/*.blg
+paper/*.aux
+paper/*.out
+paper/*.bbl
+paper/*.fls
+paper/*.fdb_latexmk
+paper/*.synctex.gz
+
+# OS files
+.DS_Store
+Thumbs.db

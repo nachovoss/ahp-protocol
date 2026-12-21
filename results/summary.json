@@ -1,0 +1,324 @@
+{
+  "generated_at_utc": "2026-12-21T14:43:00.414681+00:00",
+  "total_runtime_s": 30.39,
+  "spec_compliance": {
+    "handshake_detection_lt_50ms": false,
+    "context_switch_lt_100ms": true,
+    "max_context_switch_ms": 0.04,
+    "disconnect_lt_50ms": true,
+    "max_disconnect_ms": 0.009,
+    "all_successful_e2e_aead_verified": true
+  },
+  "exp1_handshake": {
+    "runtime_s": 2.52,
+    "csv_path": "C:\\Users\\nacho\\Desktop\\works\\AHP\\results\\handshake_metrics.csv",
+    "figure_png": "C:\\Users\\nacho\\Desktop\\works\\AHP\\results\\figures\\fig1_handshake_roc_latency.png",
+    "figure_pdf": "C:\\Users\\nacho\\Desktop\\works\\AHP\\results\\figures\\fig1_handshake_roc_latency.pdf",
+    "codecs": {
+      "pcm": {
+        "codec_delay_ms": 0.0,
+        "tpr_at_10db": 1.0,
+        "tpr_at_20db": 1.0,
+        "latency_ms_at_20db": 24.0,
+        "latency_ms_mean_ge_10db": 24.0,
+        "latency_ms_max_ge_10db": 24.0
+      },
+      "g711_ulaw": {
+        "codec_delay_ms": 0.0,
+        "tpr_at_10db": 1.0,
+        "tpr_at_20db": 1.0,
+        "latency_ms_at_20db": 24.0,
+        "latency_ms_mean_ge_10db": 24.0,
+        "latency_ms_max_ge_10db": 24.0
+      },
+      "opus_16k": {
+        "codec_delay_ms": 0.0,
+        "tpr_at_10db": 1.0,
+        "tpr_at_20db": 1.0,
+        "latency_ms_at_20db": 24.0,
+        "latency_ms_mean_ge_10db": 24.0,
+        "latency_ms_max_ge_10db": 24.0
+      },
+      "opus_24k": {
+        "codec_delay_ms": 0.0,
+        "tpr_at_10db": 1.0,
+        "tpr_at_20db": 1.0,
+        "latency_ms_at_20db": 24.0,
+        "latency_ms_mean_ge_10db": 24.0,
+        "latency_ms_max_ge_10db": 24.0
+      },
+      "amrwb_12.65k": {
+        "codec_delay_ms": 0.94,
+        "tpr_at_10db": 1.0,
+        "tpr_at_20db": 1.0,
+        "latency_ms_at_20db": 32.8,
+        "latency_ms_mean_ge_10db": 33.08,
+        "latency_ms_max_ge_10db": 72.0
+      },
+      "amrwb_23.85k": {
+        "codec_delay_ms": 0.94,
+        "tpr_at_10db": 1.0,
+        "tpr_at_20db": 1.0,
+        "latency_ms_at_20db": 24.8,
+        "latency_ms_mean_ge_10db": 25.12,
+        "latency_ms_max_ge_10db": 32.0
+      }
+    },
+    "fpr": {
+      "speech_60s": {
+        "false_positives": 0,
+        "trials": 60,
+        "fpr": 0.0,
+        "fp_per_min": 0.0
+      },
+      "pink_noise_30s": {
+        "false_positives": 0,
+        "trials": 30,
+        "fpr": 0.0,
+        "fp_per_min": 0.0
+      },
+      "white_noise_30s": {
+        "false_positives": 0,
+        "trials": 30,
+        "fpr": 0.0,
+        "fp_per_min": 0.0
+      },
+      "dtmf_matrix": {
+        "false_positives": 0,
+        "trials": 16,
+        "fpr": 0.0,
+        "fp_per_min": 0.0
+      }
+    },
+    "spec_50ms_compliant": false
+  },
+  "exp2_phy": {
+    "runtime_s": 12.43,
+    "csv_path": "C:\\Users\\nacho\\Desktop\\works\\AHP\\results\\phy_metrics.csv",
+    "figure_png": "C:\\Users\\nacho\\Desktop\\works\\AHP\\results\\figures\\fig2_phy_codec_comparison.png",
+    "figure_pdf": "C:\\Users\\nacho\\Desktop\\works\\AHP\\results\\figures\\fig2_phy_codec_comparison.pdf",
+    "ref_snr_db": 20,
+    "raw_bitrates_bps": {
+      "mfsk": 444.4,
+      "mfsk_fast": 666.7,
+      "ofdm_dbpsk": 1000.0,
+      "ofdm_dqpsk": 2000.0
+    },
+    "best_phy_per_codec_at_ref_snr": {
+      "pcm": {
+        "phy_mode": "ofdm_dqpsk",
+        "goodput_bps": 1039.0,
+        "per": 0.0,
+        "ber": 0.0,
+        "raw_bitrate_bps": 2000.0
+      },
+      "g711_ulaw": {
+        "phy_mode": "ofdm_dqpsk",
+        "goodput_bps": 1039.0,
+        "per": 0.0,
+        "ber": 0.0,
+        "raw_bitrate_bps": 2000.0
+      },
+      "g711_alaw": {
+        "phy_mode": "ofdm_dqpsk",
+        "goodput_bps": 1039.0,
+        "per": 0.0,
+        "ber": 0.0,
+        "raw_bitrate_bps": 2000.0
+      },
+      "opus_16k": {
+        "phy_mode": "mfsk_fast",
+        "goodput_bps": 458.5,
+        "per": 0.0,
+        "ber": 0.0,
+        "raw_bitrate_bps": 666.7
+      },
+      "opus_24k": {
+        "phy_mode": "ofdm_dbpsk",
+        "goodput_bps": 629.9,
+        "per": 0.0,
+        "ber": 0.0,
+        "raw_bitrate_bps": 1000.0
+      },
+      "opus_32k": {
+        "phy_mode": "ofdm_dqpsk",
+        "goodput_bps": 1039.0,
+        "per": 0.0,
+        "ber": 0.0,
+        "raw_bitrate_bps": 2000.0
+      },
+      "amrwb_12.65k": {
+        "phy_mode": "mfsk_fast",
+        "goodput_bps": 458.5,
+        "per": 0.0,
+        "ber": 0.0,
+        "raw_bitrate_bps": 666.7
+      },
+      "amrwb_15.85k": {
+        "phy_mode": "ofdm_dbpsk",
+        "goodput_bps": 577.4,
+        "per": 0.0833,
+        "ber": 0.041667,
+        "raw_bitrate_bps": 1000.0
+      },
+      "amrwb_23.85k": {
+        "phy_mode": "ofdm_dqpsk",
+        "goodput_bps": 952.4,
+        "per": 0.0833,
+        "ber": 0.041667,
+        "raw_bitrate_bps": 2000.0
+      }
+    }
+  },
+  "exp3_arq": {
+    "runtime_s": 0.7,
+    "csv_path": "C:\\Users\\nacho\\Desktop\\works\\AHP\\results\\arq_metrics.csv",
+    "figure_png": "C:\\Users\\nacho\\Desktop\\works\\AHP\\results\\figures\\fig3_arq_resume_vs_restart.png",
+    "figure_pdf": "C:\\Users\\nacho\\Desktop\\works\\AHP\\results\\figures\\fig3_arq_resume_vs_restart.pdf",
+    "methodology": "Discrete-event Monte Carlo (paired common random numbers) parameterized with exact frame byte lengths from ahp.framing and exact burst durations from ahp.phy.mfsk; cross-checked with audio-level run_ahp_session().",
+    "data_frame_wire_bytes": 52,
+    "resume_frame_wire_bytes": 12,
+    "data_burst_ms": 1220.0,
+    "savings_at_10pct_loss": {
+      "byte_savings_pct": 68.4,
+      "time_savings_pct": 68.1,
+      "retransmit_savings_pct": 95.6,
+      "resume_wire_bytes_mean": 1210.2,
+      "restart_wire_bytes_mean": 3835.3,
+      "resume_duration_s_mean": 29.699,
+      "restart_duration_s_mean": 93.18
+    },
+    "savings_at_20pct_loss": {
+      "byte_savings_pct": 94.5,
+      "time_savings_pct": 94.5,
+      "retransmit_savings_pct": 98.9,
+      "resume_wire_bytes_mean": 1385.0,
+      "restart_wire_bytes_mean": 25329.2,
+      "resume_duration_s_mean": 34.476,
+      "restart_duration_s_mean": 623.538
+    },
+    "real_session_single_loss_check": {
+      "phy_mode": "mfsk",
+      "frames_total": 21,
+      "dropped_index": 10,
+      "resume_success": true,
+      "resume_wire_bytes": 1246,
+      "resume_retransmitted": 1,
+      "resume_total_audio_s": 30.77,
+      "restart_success": true,
+      "restart_wire_bytes": 1766,
+      "restart_retransmitted": 11,
+      "restart_total_audio_s": 43.09,
+      "retransmit_reduction_pct": 90.9
+    }
+  },
+  "exp4_e2e": {
+    "runtime_s": 14.73,
+    "csv_path": "C:\\Users\\nacho\\Desktop\\works\\AHP\\results\\e2e_metrics.csv",
+    "aux_json_path": "C:\\Users\\nacho\\Desktop\\works\\AHP\\results\\compression_crypto_metrics.json",
+    "figure_png": "C:\\Users\\nacho\\Desktop\\works\\AHP\\results\\figures\\fig4_e2e_ahp_vs_voice.png",
+    "figure_pdf": "C:\\Users\\nacho\\Desktop\\works\\AHP\\results\\figures\\fig4_e2e_ahp_vs_voice.pdf",
+    "speedups": {
+      "small_kyc": {
+        "voice_baseline_s": 41.44,
+        "fastest_ahp_method": "ahp_opus_24k_ofdm_dbpsk",
+        "fastest_ahp_s": 4.45,
+        "speedup_x": 9.31,
+        "context_switch_ms": 0.037,
+        "disconnect_ms": 0.005
+      },
+      "medium_medical": {
+        "voice_baseline_s": 94.98,
+        "fastest_ahp_method": "ahp_opus_24k_ofdm_dbpsk",
+        "fastest_ahp_s": 7.51,
+        "speedup_x": 12.65,
+        "context_switch_ms": 0.035,
+        "disconnect_ms": 0.007
+      },
+      "large_flight": {
+        "voice_baseline_s": 263.49,
+        "fastest_ahp_method": "ahp_opus_24k_ofdm_dbpsk",
+        "fastest_ahp_s": 11.79,
+        "speedup_x": 22.35,
+        "context_switch_ms": 0.037,
+        "disconnect_ms": 0.009
+      }
+    },
+    "compression": [
+      {
+        "payload": "small_kyc",
+        "json_bytes": 130,
+        "cbor_bytes": 111,
+        "cbor_zlib_bytes": 119,
+        "cbor_ratio_vs_json": 0.854,
+        "cbor_zlib_ratio_vs_json": 0.915
+      },
+      {
+        "payload": "medium_medical",
+        "json_bytes": 437,
+        "cbor_bytes": 396,
+        "cbor_zlib_bytes": 315,
+        "cbor_ratio_vs_json": 0.906,
+        "cbor_zlib_ratio_vs_json": 0.721
+      },
+      {
+        "payload": "large_flight",
+        "json_bytes": 1148,
+        "cbor_bytes": 941,
+        "cbor_zlib_bytes": 588,
+        "cbor_ratio_vs_json": 0.82,
+        "cbor_zlib_ratio_vs_json": 0.512
+      }
+    ],
+    "ciphers": [
+      {
+        "cipher": "chacha20",
+        "payload_bytes": 150,
+        "iterations": 2000,
+        "encrypt_us_per_op": 0.757,
+        "decrypt_us_per_op": 0.713,
+        "roundtrip_us_per_op": 1.47
+      },
+      {
+        "cipher": "chacha20",
+        "payload_bytes": 500,
+        "iterations": 2000,
+        "encrypt_us_per_op": 0.901,
+        "decrypt_us_per_op": 0.88,
+        "roundtrip_us_per_op": 1.781
+      },
+      {
+        "cipher": "chacha20",
+        "payload_bytes": 1500,
+        "iterations": 2000,
+        "encrypt_us_per_op": 1.308,
+        "decrypt_us_per_op": 1.256,
+        "roundtrip_us_per_op": 2.563
+      },
+      {
+        "cipher": "aesgcm",
+        "payload_bytes": 150,
+        "iterations": 2000,
+        "encrypt_us_per_op": 0.538,
+        "decrypt_us_per_op": 0.509,
+        "roundtrip_us_per_op": 1.047
+      },
+      {
+        "cipher": "aesgcm",
+        "payload_bytes": 500,
+        "iterations": 2000,
+        "encrypt_us_per_op": 0.629,
+        "decrypt_us_per_op": 0.607,
+        "roundtrip_us_per_op": 1.236
+      },
+      {
+        "cipher": "aesgcm",
+        "payload_bytes": 1500,
+        "iterations": 2000,
+        "encrypt_us_per_op": 0.788,
+        "decrypt_us_per_op": 0.791,
+        "roundtrip_us_per_op": 1.579
+      }
+    ]
+  }
+}

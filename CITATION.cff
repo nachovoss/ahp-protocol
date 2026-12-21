@@ -1,0 +1,24 @@
+cff-version: 1.2.0
+message: "If you use this software or paper artifacts, please cite it as below."
+title: "AHP: An Encrypted In-Band Audio Handshake Protocol for Machine-to-Machine Voice AI Communication"
+version: "0.2.0"
+date-released: "2026-12-21"
+license: Apache-2.0
+repository-code: "https://github.com/nachovoss/ahp-protocol"
+url: "https://github.com/nachovoss/ahp-protocol"
+authors:
+  - family-names: Bares
+    given-names: Ignacio
+    email: ignacio@ignaciobares.com
+    affiliation: Neurothread AI Lab
+keywords:
+  - audio-modem
+  - voice-ai
+  - telephony
+  - webrtc
+  - amr-wb
+  - opus
+  - g711
+  - goertzel
+  - x25519
+  - aead
