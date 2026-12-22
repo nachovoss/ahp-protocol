@@ -10,14 +10,33 @@ url: "https://github.com/nachovoss/ahp-protocol"
 identifiers:
   - type: doi
     value: "10.5281/zenodo.25522880"
-    description: "Version 0.3.0 archived snapshot on Zenodo"
+    description: "Version 0.3.0 software archive on Zenodo"
   - type: doi
     value: "10.5281/zenodo.25522879"
-    description: "Concept DOI representing all versions on Zenodo"
+    description: "Concept DOI for all software versions on Zenodo"
+  - type: doi
+    value: "10.5281/zenodo.25523987"
+    description: "Version 0.3.0 preprint PDF on Zenodo"
+  - type: doi
+    value: "10.5281/zenodo.25523986"
+    description: "Concept DOI for all preprint versions on Zenodo"
+preferred-citation:
+  type: article
+  title: "AHP: In-Band Transfer of Structured Records Between Voice Agents over Telephony Codecs"
+  year: 2026
+  month: 12
+  doi: "10.5281/zenodo.25523987"
+  url: "https://doi.org/10.5281/zenodo.25523987"
+  authors:
+    - family-names: Bares
+      given-names: Ignacio
+      orcid: "https://orcid.org/0009-0006-8353-3778"
+      affiliation: Neurothread AI Lab
 authors:
   - family-names: Bares
     given-names: Ignacio
     email: ignacio@ignaciobares.com
+    orcid: "https://orcid.org/0009-0006-8353-3778"
     affiliation: Neurothread AI Lab
 keywords:
   - audio-modem

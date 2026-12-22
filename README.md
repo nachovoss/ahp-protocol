@@ -1,11 +1,12 @@
 # AHP · Audio Handshake Protocol
 
 [![PyPI](https://img.shields.io/pypi/v/ahp-protocol.svg)](https://pypi.org/project/ahp-protocol/)
-[![DOI](https://zenodo.org/badge/github/1506236345.svg)](https://doi.org/10.5281/zenodo.25522879)
+[![Preprint DOI](https://img.shields.io/badge/Preprint_DOI-10.5281%2Fzenodo.25523987-0A7B83.svg)](https://doi.org/10.5281/zenodo.25523987)
+[![Software DOI](https://zenodo.org/badge/github/1506236345.svg)](https://doi.org/10.5281/zenodo.25522879)
 [![CI](https://github.com/nachovoss/ahp-protocol/actions/workflows/ci.yml/badge.svg)](https://github.com/nachovoss/ahp-protocol/actions/workflows/ci.yml)
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 
-**Experimental draft 3** · [PyPI](https://pypi.org/project/ahp-protocol/) · [Wire specification](SPEC.md) · [Test vectors](test_vectors/session.json) · [Paper](paper/main.pdf) · [Security model](SECURITY.md) · [Changes](CHANGELOG.md)
+**Experimental draft 3** · [PyPI](https://pypi.org/project/ahp-protocol/) · [Preprint (Zenodo)](https://doi.org/10.5281/zenodo.25523987) · [Wire specification](SPEC.md) · [Test vectors](test_vectors/session.json) · [Paper PDF](paper/main.pdf) · [Security model](SECURITY.md) · [Changes](CHANGELOG.md)
 
 **AHP lets two voice agents exchange structured data over the audio of a phone call.**
 
@@ -102,4 +103,4 @@ python paper/build_overleaf_zip.py
 
 The [Overleaf archive](paper/ahp_paper_overleaf.zip) contains the LaTeX source, bibliography and five PDF figures. See [CONTRIBUTING.md](CONTRIBUTING.md) for interoperability checks and real-audio evaluation.
 
-Apache-2.0 · [License](LICENSE) · [Citation](CITATION.cff) · [PyPI `ahp-protocol`](https://pypi.org/project/ahp-protocol/) · [Zenodo v0.3.0 (`10.5281/zenodo.25522880`)](https://doi.org/10.5281/zenodo.25522880)
+Apache-2.0 · [License](LICENSE) · [Citation](CITATION.cff) · [PyPI `ahp-protocol`](https://pypi.org/project/ahp-protocol/) · [Preprint (`10.5281/zenodo.25523987`)](https://doi.org/10.5281/zenodo.25523987) · [Software (`10.5281/zenodo.25522880`)](https://doi.org/10.5281/zenodo.25522880)
