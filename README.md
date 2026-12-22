@@ -1,6 +1,11 @@
 # AHP · Audio Handshake Protocol
 
-**Experimental draft 3** · [Wire specification](SPEC.md) · [Test vectors](test_vectors/session.json) · [Paper](paper/main.pdf) · [Security model](SECURITY.md) · [Changes](CHANGELOG.md)
+[![PyPI](https://img.shields.io/pypi/v/ahp-protocol.svg)](https://pypi.org/project/ahp-protocol/)
+[![DOI](https://zenodo.org/badge/github/1506236345.svg)](https://doi.org/10.5281/zenodo.25522879)
+[![CI](https://github.com/nachovoss/ahp-protocol/actions/workflows/ci.yml/badge.svg)](https://github.com/nachovoss/ahp-protocol/actions/workflows/ci.yml)
+[![License: Apache-2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
+
+**Experimental draft 3** · [PyPI](https://pypi.org/project/ahp-protocol/) · [Wire specification](SPEC.md) · [Test vectors](test_vectors/session.json) · [Paper](paper/main.pdf) · [Security model](SECURITY.md) · [Changes](CHANGELOG.md)
 
 **AHP lets two voice agents exchange structured data over the audio of a phone call.**
 
@@ -30,7 +35,7 @@ AHP makes sense when both sides support it and call audio is the only shared cha
 
 The [runnable example](examples/minimal.py) sends the three fields above over simulated PCM audio. It deliberately drops the second of two fragments. The receiver requests the missing fragment, verifies the complete record and returns a receipt.
 
-From the repository root in a Python 3.11+ virtual environment, run
+Install from PyPI (`pip install ahp-protocol`) or run from the repository root in a Python 3.11+ virtual environment:
 
 ```sh
 python -m pip install .
@@ -97,4 +102,4 @@ python paper/build_overleaf_zip.py
 
 The [Overleaf archive](paper/ahp_paper_overleaf.zip) contains the LaTeX source, bibliography and five PDF figures. See [CONTRIBUTING.md](CONTRIBUTING.md) for interoperability checks and real-audio evaluation.
 
-Apache-2.0 · [License](LICENSE) · [Citation](CITATION.cff)
+Apache-2.0 · [License](LICENSE) · [Citation](CITATION.cff) · [PyPI `ahp-protocol`](https://pypi.org/project/ahp-protocol/) · [Zenodo v0.3.0 (`10.5281/zenodo.25522880`)](https://doi.org/10.5281/zenodo.25522880)

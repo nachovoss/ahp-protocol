@@ -75,3 +75,5 @@ tectonic paper/main.tex
 The packaging script copies the five vector figures and checks citations and internal references. Compile the PDF separately or upload the archive to Overleaf. The offline exchange demo includes synthetic speech before and after the protocol, which is excluded from the clean timing table.
 
 The Python reference handles 8 and 16 kHz PCM. The independent [TypeScript receiver](../examples/interop/receiver.mts) checks the clean anonymous 8 kHz base profile with known burst boundaries. Field testing still needs consenting endpoints, real gateways, diverse background audio and an actual spoken comparison. See the [evaluation checklist](../CONTRIBUTING.md).
+
+Archived v0.3.0 snapshot: [doi:10.5281/zenodo.25522880](https://doi.org/10.5281/zenodo.25522880) (concept DOI: [10.5281/zenodo.25522879](https://doi.org/10.5281/zenodo.25522879)). Package: [`ahp-protocol==0.3.0` on PyPI](https://pypi.org/project/ahp-protocol/).
