@@ -1,0 +1,104 @@
+name: Publish to PyPI
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build & verify distributions
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Verify release tag matches pyproject.toml version
+        if: github.event_name == 'release'
+        run: |
+          python - <<'PY'
+          import os, tomllib
+          with open("pyproject.toml", "rb") as f:
+              version = tomllib.load(f)["project"]["version"]
+          expected_tag = f"v{version}"
+          actual_tag = os.environ["GITHUB_REF_NAME"]
+          if actual_tag != expected_tag:
+              raise SystemExit(
+                  f"Release tag mismatch: got {actual_tag!r}, expected {expected_tag!r}"
+              )
+          print(f"Verified tag {actual_tag} matches pyproject.toml version {version}")
+          PY
+
+      - name: Install build and twine
+        run: python -m pip install --upgrade pip build twine
+
+      - name: Build sdist and wheel
+        run: python -m build
+
+      - name: Check distribution metadata with twine
+        run: python -m twine check dist/*
+
+      - name: Core-only wheel smoke test (no extras)
+        run: |
+          python -m venv /tmp/ahp-smoke-venv
+          /tmp/ahp-smoke-venv/bin/pip install --upgrade pip
+          /tmp/ahp-smoke-venv/bin/pip install dist/*.whl
+          /tmp/ahp-smoke-venv/bin/python - <<'PY'
+          import ahp
+          import ahp.agent
+          import ahp.channel.codecs
+          import ahp.crypto
+          import ahp.endpoint
+          import ahp.framing
+          import ahp.handshake
+          import ahp.media
+          import ahp.phy
+          import ahp.protocol
+          from ahp.agent import run_ahp_session
+          from ahp.channel import TelephonyChannel, create_codec
+          from ahp.config import AHPConfig
+
+          payload = {"booking_id": "SmokeTest-42", "ok": True}
+          ch = TelephonyChannel(codec=create_codec("pcm"), bandpass=False)
+          recovered, metrics, _ = run_ahp_session(payload, ch, AHPConfig(phy_mode="mfsk"))
+          assert metrics.success and metrics.aead_verified and recovered == payload, (
+              f"Smoke test failed: success={metrics.success}, aead={metrics.aead_verified}, recovered={recovered}"
+          )
+          print("Core-only wheel smoke test PASSED (PCM E2E round-trip verified).")
+          PY
+
+      - name: Upload built distributions
+        uses: actions/upload-artifact@v4
+        with:
+          name: python-package-distributions
+          path: dist/
+
+  publish:
+    name: Publish to PyPI (Trusted Publishing)
+    needs: [build]
+    runs-on: ubuntu-latest
+    if: github.event_name == 'release'
+    environment:
+      name: pypi
+      url: https://pypi.org/p/ahp-protocol
+    permissions:
+      id-token: write
+
+    steps:
+      - name: Download built distributions
+        uses: actions/download-artifact@v4
+        with:
+          name: python-package-distributions
+          path: dist/
+
+      - name: Publish package distributions to PyPI
+        uses: pypa/gh-action-pypi-publish@release/v1
