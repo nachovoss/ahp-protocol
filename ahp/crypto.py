@@ -7,6 +7,7 @@ CBOR (+ optional zlib) payload packing.
 
 from __future__ import annotations
 
+import io
 import zlib
 from typing import Any
 
@@ -147,8 +148,18 @@ def pack_payload(obj: dict[str, Any], compress: bool = True) -> tuple[bytes, int
 
 def unpack_payload(data: bytes, compressed: bool = True) -> dict[str, Any]:
     """Reverse :func:`pack_payload` and return the decoded dictionary."""
-    raw_cbor = zlib.decompress(data) if compressed else data
-    obj = cbor2.loads(raw_cbor)
+    limit = 1024 * 1024
+    if compressed:
+        decoder = zlib.decompressobj()
+        data = decoder.decompress(data, limit + 1)
+        if not decoder.eof or decoder.unused_data:
+            raise ValueError("Incomplete, oversized or trailing compressed stream")
+    if len(data) > limit:
+        raise ValueError("Record exceeds 1 MiB")
+    buf = io.BytesIO(data)
+    obj = cbor2.load(buf)
+    if buf.read(1):
+        raise ValueError("Trailing CBOR input")
     if not isinstance(obj, dict):
         raise ValueError(f"Expected dict payload, got {type(obj).__name__}.")
     return obj

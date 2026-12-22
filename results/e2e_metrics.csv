@@ -1,16 +1,16 @@
-payload,json_bytes,method,codec,phy_mode,success,aead_verified,total_duration_s,handshake_ms,context_switch_ms,disconnect_ms,wire_bytes_sent,frames_total,compressed_bytes,speedup_vs_voice,methodology
-small_kyc,130,spoken_voice_ai_analytical,voice_baseline,tts_asr_llm,True,False,41.44,,,,,,,1.0,analytical_baseline (150 WPM prose + 1.8 char/s codes + 1.9 s/turn pipeline + 2.5 s/turn confirm)
-small_kyc,130,ahp_opus_24k_mfsk,opus_24k,mfsk,True,True,8.244,350.0,0.035,0.008,307,4,119,5.03,measured_ahp_session_real_codec
-small_kyc,130,ahp_opus_24k_ofdm_dbpsk,opus_24k,ofdm_dbpsk,True,True,4.45,350.0,0.037,0.005,307,4,119,9.31,measured_ahp_session_real_codec
-small_kyc,130,ahp_g711_ulaw_mfsk,g711_ulaw,mfsk,True,True,8.244,350.0,0.036,0.007,307,4,119,5.03,measured_ahp_session_real_codec
-small_kyc,130,ahp_amrwb_12.65k_mfsk,amrwb_12.65k,mfsk,True,True,8.244,350.0,0.036,0.006,307,4,119,5.03,measured_ahp_session_real_codec
-medium_medical,437,spoken_voice_ai_analytical,voice_baseline,tts_asr_llm,True,False,94.98,,,,,,,1.0,analytical_baseline (150 WPM prose + 1.8 char/s codes + 1.9 s/turn pipeline + 2.5 s/turn confirm)
-medium_medical,437,ahp_opus_24k_mfsk,opus_24k,mfsk,True,True,14.332,350.0,0.036,0.007,563,9,315,6.63,measured_ahp_session_real_codec
-medium_medical,437,ahp_opus_24k_ofdm_dbpsk,opus_24k,ofdm_dbpsk,True,True,7.51,350.0,0.035,0.007,563,9,315,12.65,measured_ahp_session_real_codec
-medium_medical,437,ahp_g711_ulaw_mfsk,g711_ulaw,mfsk,True,True,14.332,350.0,0.036,0.006,563,9,315,6.63,measured_ahp_session_real_codec
-medium_medical,437,ahp_amrwb_12.65k_mfsk,amrwb_12.65k,mfsk,True,True,14.332,350.0,0.033,0.006,563,9,315,6.63,measured_ahp_session_real_codec
-large_flight,1148,spoken_voice_ai_analytical,voice_baseline,tts_asr_llm,True,False,263.49,,,,,,,1.0,analytical_baseline (150 WPM prose + 1.8 char/s codes + 1.9 s/turn pipeline + 2.5 s/turn confirm)
-large_flight,1148,ahp_opus_24k_mfsk,opus_24k,mfsk,True,True,22.83,350.0,0.037,0.008,920,16,588,11.54,measured_ahp_session_real_codec
-large_flight,1148,ahp_opus_24k_ofdm_dbpsk,opus_24k,ofdm_dbpsk,True,True,11.79,350.0,0.037,0.009,920,16,588,22.35,measured_ahp_session_real_codec
-large_flight,1148,ahp_g711_ulaw_mfsk,g711_ulaw,mfsk,True,True,22.83,350.0,0.037,0.007,920,16,588,11.54,measured_ahp_session_real_codec
-large_flight,1148,ahp_amrwb_12.65k_mfsk,amrwb_12.65k,mfsk,True,True,22.83,350.0,0.04,0.007,920,16,588,11.54,measured_ahp_session_real_codec
+payload,json_bytes,method,codec,phy_mode,success,aead_verified,delivered,confirmed,outcome,compressed,ack_frames,data_start_ms,total_duration_s,handshake_ms,context_switch_ms,disconnect_ms,wire_bytes_sent,frames_total,compressed_bytes,speedup_vs_voice,methodology
+small_kyc,130,spoken_voice_ai_analytical,voice_baseline,tts_asr_llm,,,,,model,,,,41.44,,,,,,,1.0,analytical_baseline (150 WPM prose + 1.8 char/s codes + 1.9 s/turn pipeline + 2.5 s/turn confirm)
+small_kyc,130,ahp_opus_24k_mfsk,opus_24k,mfsk,True,True,True,True,confirmed,False,4,2814.0,13.46,350.0,0.055,0.009,531,4,111,3.08,offline_audio_session
+small_kyc,130,ahp_opus_24k_ofdm_dbpsk,opus_24k,ofdm_dbpsk,True,True,True,True,confirmed,False,4,2814.0,11.23,350.0,0.046,0.014,531,4,111,3.69,offline_audio_session
+small_kyc,130,ahp_g711_ulaw_mfsk,g711_ulaw,mfsk,True,True,True,True,confirmed,False,4,2814.0,13.46,350.0,0.044,0.008,531,4,111,3.08,offline_audio_session
+small_kyc,130,ahp_amrwb_12.65k_mfsk,amrwb_12.65k,mfsk,True,True,True,True,confirmed,False,4,2814.0,13.46,350.0,0.042,0.008,531,4,111,3.08,offline_audio_session
+medium_medical,437,spoken_voice_ai_analytical,voice_baseline,tts_asr_llm,,,,,model,,,,94.98,,,,,,,1.0,analytical_baseline (150 WPM prose + 1.8 char/s codes + 1.9 s/turn pipeline + 2.5 s/turn confirm)
+medium_medical,437,ahp_opus_24k_mfsk,opus_24k,mfsk,True,True,True,True,confirmed,True,9,2814.0,24.772,350.0,0.039,0.008,995,9,315,3.83,offline_audio_session
+medium_medical,437,ahp_opus_24k_ofdm_dbpsk,opus_24k,ofdm_dbpsk,True,True,True,True,confirmed,True,9,2814.0,19.43,350.0,0.043,0.009,995,9,315,4.89,offline_audio_session
+medium_medical,437,ahp_g711_ulaw_mfsk,g711_ulaw,mfsk,True,True,True,True,confirmed,True,9,2814.0,24.772,350.0,0.046,0.01,995,9,315,3.83,offline_audio_session
+medium_medical,437,ahp_amrwb_12.65k_mfsk,amrwb_12.65k,mfsk,True,True,True,True,confirmed,True,9,2814.0,24.772,350.0,0.042,0.011,995,9,315,3.83,offline_audio_session
+large_flight,1148,spoken_voice_ai_analytical,voice_baseline,tts_asr_llm,,,,,model,,,,263.49,,,,,,,1.0,analytical_baseline (150 WPM prose + 1.8 char/s codes + 1.9 s/turn pipeline + 2.5 s/turn confirm)
+large_flight,1148,ahp_opus_24k_mfsk,opus_24k,mfsk,True,True,True,True,confirmed,True,16,2814.0,40.382,350.0,0.039,0.01,1632,16,588,6.52,offline_audio_session
+large_flight,1148,ahp_opus_24k_ofdm_dbpsk,opus_24k,ofdm_dbpsk,True,True,True,True,confirmed,True,16,2814.0,30.822,350.0,0.059,0.015,1632,16,588,8.55,offline_audio_session
+large_flight,1148,ahp_g711_ulaw_mfsk,g711_ulaw,mfsk,True,True,True,True,confirmed,True,16,2814.0,40.382,350.0,0.046,0.009,1632,16,588,6.52,offline_audio_session
+large_flight,1148,ahp_amrwb_12.65k_mfsk,amrwb_12.65k,mfsk,True,True,True,True,confirmed,True,16,2814.0,40.382,350.0,0.047,0.008,1632,16,588,6.52,offline_audio_session

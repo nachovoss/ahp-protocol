@@ -36,10 +36,10 @@
       </nav>
 
       <div class="header-right">
-        <div class="spec-badges" aria-label="Specification compliance">
+        <div class="spec-badges" aria-label="Local timing targets">
           <span class="spec-badge" id="badgeDetect" title="Handshake detection latency target &lt; 50 ms">Detect &lt; 50 ms</span>
           <span class="spec-badge" id="badgeSwitch" title="Context switch latency target &lt; 100 ms">Switch &lt; 100 ms</span>
-          <span class="spec-badge" id="badgeDisconnect" title="Disconnect latency target &lt; 50 ms">Disconnect &lt; 50 ms</span>
+          <span class="spec-badge" id="badgeDisconnect" title="Disconnect latency target &lt; 50 ms">Local reset &lt; 50 ms</span>
           <span class="spec-badge" id="badgeAead" title="End-to-end AEAD authentication">AEAD E2E</span>
         </div>
         <button class="audio-btn active" id="audioToggleBtn" type="button" aria-pressed="true" title="Toggle Web Audio playback">
@@ -189,7 +189,7 @@
                   <span class="mono muted-sm" id="turnCount">0 turns</span>
                 </div>
                 <div class="transcript-feed" id="transcriptFeed">
-                  <div class="empty-state">Start a call to stream live Agent A ↔ Agent B voice turns and acoustic modem bursts.</div>
+                  <div class="empty-state">Start an offline simulation with synthetic speech and acoustic modem bursts.</div>
                 </div>
               </div>
 
@@ -289,7 +289,7 @@
                 <g class="fsm-node" data-state="DISCONNECT_TO_VOICE" transform="translate(686,26)">
                   <rect width="160" height="56" rx="10" class="node-rect"/>
                   <text x="80" y="25" text-anchor="middle" class="node-title">DISCONNECT_TO_VOICE</text>
-                  <text x="80" y="42" text-anchor="middle" class="node-sub">EOF_ACK &lt; 50 ms</text>
+                  <text x="80" y="42" text-anchor="middle" class="node-sub">EOF + receipt</text>
                 </g>
               </svg>
             </div>
@@ -339,10 +339,10 @@
             </div>
           </div>
 
-          <!-- 2. X25519 + AEAD Security Card -->
+          <!-- 2. Anonymous X25519 + AEAD Card -->
           <div class="telem-card">
             <div class="subpanel-head">
-              <span>X25519 + AEAD Security</span>
+              <span>Anonymous X25519 + AEAD</span>
               <span class="chip chip-purple mono" id="cipherBadge">ChaCha20</span>
             </div>
             <div class="kv-grid mono">
@@ -367,7 +367,7 @@
                 <span class="kv-val" id="disconnectVal">— ms</span>
               </div>
               <div class="kv-item">
-                <span class="kv-label">vs. Voice AI</span>
+                <span class="kv-label">vs. modeled speech</span>
                 <span class="kv-val speedup-badge" id="speedupVal">—×</span>
               </div>
             </div>

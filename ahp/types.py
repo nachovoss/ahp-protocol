@@ -86,3 +86,13 @@ class SessionMetrics:
     crc_failures: int
     aead_verified: bool
     state_timeline: list[tuple[float, str]] = field(default_factory=list)
+
+    delivered: bool = False
+    confirmed: bool = False
+    outcome: str = "incomplete"
+    ack_frames: int = 0
+    timeout_retries: int = 0
+    data_start_ms: float | None = None
+    control_failures: int = 0
+    robust_retries: int = 0
+    compressed: bool = False

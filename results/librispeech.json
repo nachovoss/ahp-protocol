@@ -1,0 +1,73 @@
+{
+  "corpus": "LibriSpeech ASR",
+  "source": "https://www.openslr.org/12/",
+  "unit": "non-overlapping detector decisions, per file",
+  "paths": [
+    {
+      "processing": "16 kHz PCM",
+      "splits": {
+        "dev-clean": {
+          "files": 2703,
+          "hours": 5.387811319444444,
+          "sample_rate": 16000,
+          "mulaw": false,
+          "events": {
+            "PROBE": 0,
+            "ACK": 0
+          },
+          "events_per_hour": 0.0,
+          "poisson_upper95_zero": 0.556020264247652
+        },
+        "test-clean": {
+          "files": 2620,
+          "hours": 5.403466840277778,
+          "sample_rate": 16000,
+          "mulaw": false,
+          "events": {
+            "PROBE": 0,
+            "ACK": 0
+          },
+          "events_per_hour": 0.0,
+          "poisson_upper95_zero": 0.5544093009368756
+        }
+      },
+      "hours": 10.791278159722221,
+      "events": 0,
+      "events_per_hour": 0.0,
+      "poisson_upper95_zero": 0.2776068070171128
+    },
+    {
+      "processing": "8 kHz G.711 mu-law round trip",
+      "splits": {
+        "dev-clean": {
+          "files": 2703,
+          "hours": 5.387812118055556,
+          "sample_rate": 8000,
+          "mulaw": true,
+          "events": {
+            "PROBE": 0,
+            "ACK": 0
+          },
+          "events_per_hour": 0.0,
+          "poisson_upper95_zero": 0.5560201818312739
+        },
+        "test-clean": {
+          "files": 2620,
+          "hours": 5.403467430555556,
+          "sample_rate": 8000,
+          "mulaw": true,
+          "events": {
+            "PROBE": 0,
+            "ACK": 0
+          },
+          "events_per_hour": 0.0,
+          "poisson_upper95_zero": 0.5544092403728962
+        }
+      },
+      "hours": 10.791279548611111,
+      "events": 0,
+      "events_per_hour": 0.0,
+      "poisson_upper95_zero": 0.2776067712877993
+    }
+  ]
+}

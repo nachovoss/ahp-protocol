@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 SAMPLE_RATE: int = 16000
 PASSBAND_LOW_HZ: float = 300.0
@@ -31,7 +31,7 @@ class AHPConfig:
     cooldown_s: float = 10.0
     chunk_size: int = 40
     cipher: str = "chacha20"  # "chacha20" | "aesgcm"
-    phy_mode: str = "mfsk"  # "mfsk" | "ofdm_dbpsk" | "ofdm_dqpsk"
+    phy_mode: str = "mfsk"  # "mfsk" | "mfsk_fast" | "ofdm_dbpsk" | "ofdm_dqpsk"
     use_fec: bool = True
     fec_nsym: int = 6
     compress: bool = True
@@ -39,3 +39,9 @@ class AHPConfig:
     detection_prominence_db: float = 8.5
     detection_confirm_windows: int = 2
     max_retries: int = 5
+
+    # One request at a time. Values in milliseconds after local TX completion.
+    reply_timeout_ms: float = 2400.0
+    supported_phys: tuple[str, ...] = ("mfsk", "mfsk_fast", "ofdm_dbpsk", "ofdm_dqpsk")
+    peer_secret: bytes | None = field(default=None, repr=False)
+    adaptive_retry: bool = True

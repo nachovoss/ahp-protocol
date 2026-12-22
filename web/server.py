@@ -1,4 +1,4 @@
-"""FastAPI backend for the AHP Phase 2 Live 2-Agent Studio.
+"""FastAPI backend for the AHP experimental Live 2-Agent Studio.
 
 Serves the 100% offline vanilla HTML/CSS/JS frontend, exposes REST endpoints
 for health, configuration, and benchmark artifacts, and streams real-time
@@ -101,24 +101,24 @@ VALID_CIPHER_IDS = {c["id"] for c in CIPHERS}
 
 FIGURE_META: dict[str, dict[str, str]] = {
     "fig1_handshake_roc_latency": {
-        "title": "Figure 1 — Handshake Detection ROC & Latency",
-        "caption": "Goertzel dual-tone detection TPR, false-positive rate, and < 50 ms onset latency across telephony codecs.",
+        "title": "Figure 1 — Tone Detection and Latency",
+        "caption": "Dual-tone discovery on six offline paths. The slowest observed detection at SNR of 10 dB or more took 72 ms.",
     },
     "fig2_phy_codec_comparison": {
         "title": "Figure 2 — PHY × Codec Goodput & PER",
-        "caption": "Non-coherent MFSK vs. differential OFDM performance with/without Reed-Solomon FEC across PSTN, VoIP, and VoLTE AMR-WB.",
+        "caption": "Offline modem goodput and errors. The AMR-WB rate sweep uses 300 bursts per condition at 20 dB.",
     },
     "fig3_arq_resume_vs_restart": {
         "title": "Figure 3 — ARQ RESUME_REQUEST vs. Restart-from-0",
-        "caption": "Wire-byte, airtime, and retransmission savings from stateful sequence resumption under packet loss.",
+        "caption": "Stop-and-wait versus restart over a modeled forward loss channel with perfect feedback and unlimited retries.",
     },
     "fig4_e2e_ahp_vs_voice": {
-        "title": "Figure 4 — End-to-End Transfer: AHP vs. Voice AI",
-        "caption": "Measured AHP transfer time (incl. handshake, X25519, AEAD, teardown) compared against analytical 150 WPM spoken Voice AI.",
+        "title": "Figure 4 — Offline transfer and modeled speech",
+        "caption": "Measured audio time through confirmation, compared with modeled speech. The PCM noise sweep includes all attempts.",
     },
     "fig5_call_spectrogram": {
         "title": "Figure 5 — Complete Annotated Call Spectrogram",
-        "caption": "Time-frequency view (0–4000 Hz) of a live AHP call: voice intro, Probe/ACK, X25519, MFSK frames, drop + RESUME, voice outro.",
+        "caption": "Simulated call with a missing DATA burst, a resume request and a confirmed record.",
     },
 }
 
@@ -208,7 +208,7 @@ def _event_delay_s(event: dict[str, Any], speed: str) -> float:
 
     etype = event.get("type")
     duration_ms = float(event.get("duration_ms") or 0.0)
-    if etype in {"voice_turn", "frame_tx", "key_exchange", "resume_request", "handshake_probe", "handshake_ack", "fallback_event", "teardown"}:
+    if etype in {"pause", "control", "voice_turn", "frame_tx", "key_exchange", "resume_request", "handshake_probe", "handshake_ack", "fallback_event", "teardown"}:
         if duration_ms > 0.0:
             # Cap extreme pauses so interactive demo feels snappy and responsive.
             return min(duration_ms / 1000.0, 6.0)
@@ -222,8 +222,8 @@ def create_app() -> FastAPI:
     """Create and configure the AHP Live Studio FastAPI application."""
     application = FastAPI(
         title="AHP Live Studio",
-        version="0.2.0",
-        description="Real-time 2-Agent Audio Handshake Protocol demonstration studio.",
+        version="0.3.0",
+        description="Offline two-agent Audio Handshake Protocol demonstration.",
     )
 
     if STATIC_DIR.is_dir():
@@ -242,7 +242,7 @@ def create_app() -> FastAPI:
 
     @application.get("/api/health")
     async def health() -> dict[str, str]:
-        return {"status": "ok", "version": "0.2.0"}
+        return {"status": "ok", "version": "0.3.0"}
 
     @application.get("/api/config")
     async def get_config() -> dict[str, Any]:

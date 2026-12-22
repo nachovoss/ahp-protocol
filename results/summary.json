@@ -1,19 +1,19 @@
 {
-  "generated_at_utc": "2026-12-21T14:43:00.414681+00:00",
-  "total_runtime_s": 30.39,
+  "generated_at_utc": "2026-12-22T08:17:52.611565+00:00",
+  "total_runtime_s": 70.5,
   "spec_compliance": {
     "handshake_detection_lt_50ms": false,
     "context_switch_lt_100ms": true,
-    "max_context_switch_ms": 0.04,
+    "max_context_switch_ms": 0.059,
     "disconnect_lt_50ms": true,
-    "max_disconnect_ms": 0.009,
+    "max_disconnect_ms": 0.015,
     "all_successful_e2e_aead_verified": true
   },
   "exp1_handshake": {
-    "runtime_s": 2.52,
-    "csv_path": "C:\\Users\\nacho\\Desktop\\works\\AHP\\results\\handshake_metrics.csv",
-    "figure_png": "C:\\Users\\nacho\\Desktop\\works\\AHP\\results\\figures\\fig1_handshake_roc_latency.png",
-    "figure_pdf": "C:\\Users\\nacho\\Desktop\\works\\AHP\\results\\figures\\fig1_handshake_roc_latency.pdf",
+    "runtime_s": 3.18,
+    "csv_path": "results/handshake_metrics.csv",
+    "figure_png": "results/figures/fig1_handshake_roc_latency.png",
+    "figure_pdf": "results/figures/fig1_handshake_roc_latency.pdf",
     "codecs": {
       "pcm": {
         "codec_delay_ms": 0.0,
@@ -93,10 +93,10 @@
     "spec_50ms_compliant": false
   },
   "exp2_phy": {
-    "runtime_s": 12.43,
-    "csv_path": "C:\\Users\\nacho\\Desktop\\works\\AHP\\results\\phy_metrics.csv",
-    "figure_png": "C:\\Users\\nacho\\Desktop\\works\\AHP\\results\\figures\\fig2_phy_codec_comparison.png",
-    "figure_pdf": "C:\\Users\\nacho\\Desktop\\works\\AHP\\results\\figures\\fig2_phy_codec_comparison.pdf",
+    "runtime_s": 17.87,
+    "csv_path": "results/phy_metrics.csv",
+    "figure_png": "results/figures/fig2_phy_codec_comparison.png",
+    "figure_pdf": "results/figures/fig2_phy_codec_comparison.pdf",
     "ref_snr_db": 20,
     "raw_bitrates_bps": {
       "mfsk": 444.4,
@@ -158,92 +158,193 @@
         "phy_mode": "ofdm_dbpsk",
         "goodput_bps": 577.4,
         "per": 0.0833,
-        "ber": 0.041667,
+        "ber": 0.0,
         "raw_bitrate_bps": 1000.0
       },
       "amrwb_23.85k": {
         "phy_mode": "ofdm_dqpsk",
         "goodput_bps": 952.4,
         "per": 0.0833,
-        "ber": 0.041667,
+        "ber": 0.0,
         "raw_bitrate_bps": 2000.0
       }
     }
   },
   "exp3_arq": {
-    "runtime_s": 0.7,
-    "csv_path": "C:\\Users\\nacho\\Desktop\\works\\AHP\\results\\arq_metrics.csv",
-    "figure_png": "C:\\Users\\nacho\\Desktop\\works\\AHP\\results\\figures\\fig3_arq_resume_vs_restart.png",
-    "figure_pdf": "C:\\Users\\nacho\\Desktop\\works\\AHP\\results\\figures\\fig3_arq_resume_vs_restart.pdf",
-    "methodology": "Discrete-event Monte Carlo (paired common random numbers) parameterized with exact frame byte lengths from ahp.framing and exact burst durations from ahp.phy.mfsk; cross-checked with audio-level run_ahp_session().",
+    "runtime_s": 1.22,
+    "csv_path": "results/arq_metrics.csv",
+    "figure_png": "results/figures/fig3_arq_resume_vs_restart.png",
+    "figure_pdf": "results/figures/fig3_arq_resume_vs_restart.pdf",
+    "methodology": "Ideal reliable feedback, unlimited retries. Discrete-event Monte Carlo (paired common random numbers) parameterized with exact frame byte lengths from ahp.framing and exact burst durations from ahp.phy.mfsk; cross-checked with audio-level run_ahp_session().",
     "data_frame_wire_bytes": 52,
-    "resume_frame_wire_bytes": 12,
+    "resume_frame_wire_bytes": 40,
     "data_burst_ms": 1220.0,
     "savings_at_10pct_loss": {
-      "byte_savings_pct": 68.4,
-      "time_savings_pct": 68.1,
-      "retransmit_savings_pct": 95.6,
-      "resume_wire_bytes_mean": 1210.2,
-      "restart_wire_bytes_mean": 3835.3,
-      "resume_duration_s_mean": 29.699,
-      "restart_duration_s_mean": 93.18
+      "byte_savings_pct": 69.5,
+      "time_savings_pct": 69.5,
+      "retransmit_savings_pct": 96.2,
+      "resume_wire_bytes_mean": 2108.6,
+      "restart_wire_bytes_mean": 6905.9,
+      "resume_duration_s_mean": 52.396,
+      "restart_duration_s_mean": 171.782
     },
     "savings_at_20pct_loss": {
-      "byte_savings_pct": 94.5,
-      "time_savings_pct": 94.5,
-      "retransmit_savings_pct": 98.9,
-      "resume_wire_bytes_mean": 1385.0,
-      "restart_wire_bytes_mean": 25329.2,
-      "resume_duration_s_mean": 34.476,
-      "restart_duration_s_mean": 623.538
+      "byte_savings_pct": 93.9,
+      "time_savings_pct": 93.9,
+      "retransmit_savings_pct": 98.8,
+      "resume_wire_bytes_mean": 2357.5,
+      "restart_wire_bytes_mean": 38698.4,
+      "resume_duration_s_mean": 59.559,
+      "restart_duration_s_mean": 978.932
     },
     "real_session_single_loss_check": {
       "phy_mode": "mfsk",
       "frames_total": 21,
       "dropped_index": 10,
       "resume_success": true,
-      "resume_wire_bytes": 1246,
+      "resume_wire_bytes": 2186,
       "resume_retransmitted": 1,
-      "resume_total_audio_s": 30.77,
+      "resume_total_audio_s": 54.282,
       "restart_success": true,
-      "restart_wire_bytes": 1766,
+      "restart_wire_bytes": 3106,
       "restart_retransmitted": 11,
-      "restart_total_audio_s": 43.09,
+      "restart_total_audio_s": 76.762,
       "retransmit_reduction_pct": 90.9
     }
   },
   "exp4_e2e": {
-    "runtime_s": 14.73,
-    "csv_path": "C:\\Users\\nacho\\Desktop\\works\\AHP\\results\\e2e_metrics.csv",
-    "aux_json_path": "C:\\Users\\nacho\\Desktop\\works\\AHP\\results\\compression_crypto_metrics.json",
-    "figure_png": "C:\\Users\\nacho\\Desktop\\works\\AHP\\results\\figures\\fig4_e2e_ahp_vs_voice.png",
-    "figure_pdf": "C:\\Users\\nacho\\Desktop\\works\\AHP\\results\\figures\\fig4_e2e_ahp_vs_voice.pdf",
+    "runtime_s": 48.23,
+    "csv_path": "results/e2e_metrics.csv",
+    "aux_json_path": "results/compression_crypto_metrics.json",
+    "figure_png": "results/figures/fig4_e2e_ahp_vs_voice.png",
+    "figure_pdf": "results/figures/fig4_e2e_ahp_vs_voice.pdf",
     "speedups": {
       "small_kyc": {
         "voice_baseline_s": 41.44,
         "fastest_ahp_method": "ahp_opus_24k_ofdm_dbpsk",
-        "fastest_ahp_s": 4.45,
-        "speedup_x": 9.31,
-        "context_switch_ms": 0.037,
-        "disconnect_ms": 0.005
+        "fastest_ahp_s": 11.23,
+        "speedup_x": 3.69,
+        "context_switch_ms": 0.046,
+        "disconnect_ms": 0.014
       },
       "medium_medical": {
         "voice_baseline_s": 94.98,
         "fastest_ahp_method": "ahp_opus_24k_ofdm_dbpsk",
-        "fastest_ahp_s": 7.51,
-        "speedup_x": 12.65,
-        "context_switch_ms": 0.035,
-        "disconnect_ms": 0.007
+        "fastest_ahp_s": 19.43,
+        "speedup_x": 4.89,
+        "context_switch_ms": 0.043,
+        "disconnect_ms": 0.009
       },
       "large_flight": {
         "voice_baseline_s": 263.49,
         "fastest_ahp_method": "ahp_opus_24k_ofdm_dbpsk",
-        "fastest_ahp_s": 11.79,
-        "speedup_x": 22.35,
-        "context_switch_ms": 0.037,
-        "disconnect_ms": 0.009
+        "fastest_ahp_s": 30.822,
+        "speedup_x": 8.55,
+        "context_switch_ms": 0.059,
+        "disconnect_ms": 0.015
       }
     },
+    "reliability": [
+      {
+        "snr_db": -8,
+        "trials": 30,
+        "deliveries": 0,
+        "exact": 0,
+        "confirmations": 0,
+        "conditional": null,
+        "completion": 0.0
+      },
+      {
+        "snr_db": -6,
+        "trials": 30,
+        "deliveries": 1,
+        "exact": 1,
+        "confirmations": 1,
+        "conditional": 1.0,
+        "completion": 0.03333333333333333
+      },
+      {
+        "snr_db": -4,
+        "trials": 30,
+        "deliveries": 30,
+        "exact": 30,
+        "confirmations": 30,
+        "conditional": 1.0,
+        "completion": 1.0
+      },
+      {
+        "snr_db": -2,
+        "trials": 30,
+        "deliveries": 30,
+        "exact": 30,
+        "confirmations": 30,
+        "conditional": 1.0,
+        "completion": 1.0
+      },
+      {
+        "snr_db": 0,
+        "trials": 30,
+        "deliveries": 30,
+        "exact": 30,
+        "confirmations": 30,
+        "conditional": 1.0,
+        "completion": 1.0
+      },
+      {
+        "snr_db": 5,
+        "trials": 30,
+        "deliveries": 30,
+        "exact": 30,
+        "confirmations": 30,
+        "conditional": 1.0,
+        "completion": 1.0
+      },
+      {
+        "snr_db": 10,
+        "trials": 30,
+        "deliveries": 30,
+        "exact": 30,
+        "confirmations": 30,
+        "conditional": 1.0,
+        "completion": 1.0
+      },
+      {
+        "snr_db": 15,
+        "trials": 30,
+        "deliveries": 30,
+        "exact": 30,
+        "confirmations": 30,
+        "conditional": 1.0,
+        "completion": 1.0
+      },
+      {
+        "snr_db": 20,
+        "trials": 30,
+        "deliveries": 30,
+        "exact": 30,
+        "confirmations": 30,
+        "conditional": 1.0,
+        "completion": 1.0
+      },
+      {
+        "snr_db": 25,
+        "trials": 30,
+        "deliveries": 30,
+        "exact": 30,
+        "confirmations": 30,
+        "conditional": 1.0,
+        "completion": 1.0
+      },
+      {
+        "snr_db": 30,
+        "trials": 30,
+        "deliveries": 30,
+        "exact": 30,
+        "confirmations": 30,
+        "conditional": 1.0,
+        "completion": 1.0
+      }
+    ],
     "compression": [
       {
         "payload": "small_kyc",
@@ -275,49 +376,49 @@
         "cipher": "chacha20",
         "payload_bytes": 150,
         "iterations": 2000,
-        "encrypt_us_per_op": 0.757,
-        "decrypt_us_per_op": 0.713,
-        "roundtrip_us_per_op": 1.47
+        "encrypt_us_per_op": 1.236,
+        "decrypt_us_per_op": 1.21,
+        "roundtrip_us_per_op": 2.446
       },
       {
         "cipher": "chacha20",
         "payload_bytes": 500,
         "iterations": 2000,
-        "encrypt_us_per_op": 0.901,
-        "decrypt_us_per_op": 0.88,
-        "roundtrip_us_per_op": 1.781
+        "encrypt_us_per_op": 1.416,
+        "decrypt_us_per_op": 1.373,
+        "roundtrip_us_per_op": 2.789
       },
       {
         "cipher": "chacha20",
         "payload_bytes": 1500,
         "iterations": 2000,
-        "encrypt_us_per_op": 1.308,
-        "decrypt_us_per_op": 1.256,
-        "roundtrip_us_per_op": 2.563
+        "encrypt_us_per_op": 1.923,
+        "decrypt_us_per_op": 1.923,
+        "roundtrip_us_per_op": 3.846
       },
       {
         "cipher": "aesgcm",
         "payload_bytes": 150,
         "iterations": 2000,
-        "encrypt_us_per_op": 0.538,
-        "decrypt_us_per_op": 0.509,
-        "roundtrip_us_per_op": 1.047
+        "encrypt_us_per_op": 0.732,
+        "decrypt_us_per_op": 0.73,
+        "roundtrip_us_per_op": 1.462
       },
       {
         "cipher": "aesgcm",
         "payload_bytes": 500,
         "iterations": 2000,
-        "encrypt_us_per_op": 0.629,
-        "decrypt_us_per_op": 0.607,
-        "roundtrip_us_per_op": 1.236
+        "encrypt_us_per_op": 0.854,
+        "decrypt_us_per_op": 0.857,
+        "roundtrip_us_per_op": 1.711
       },
       {
         "cipher": "aesgcm",
         "payload_bytes": 1500,
         "iterations": 2000,
-        "encrypt_us_per_op": 0.788,
-        "decrypt_us_per_op": 0.791,
-        "roundtrip_us_per_op": 1.579
+        "encrypt_us_per_op": 1.156,
+        "decrypt_us_per_op": 1.127,
+        "roundtrip_us_per_op": 2.283
       }
     ]
   }

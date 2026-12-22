@@ -1,4 +1,4 @@
-"""Tests for the AHP Phase 2 Live Studio FastAPI backend and WebSocket stream."""
+"""Tests for the AHP experimental Live Studio FastAPI backend and WebSocket stream."""
 
 from __future__ import annotations
 
@@ -30,7 +30,7 @@ def test_health_endpoint(client: TestClient) -> None:
     assert resp.status_code == 200
     data = resp.json()
     assert data["status"] == "ok"
-    assert data["version"] == "0.2.0"
+    assert data["version"] == "0.3.0"
 
 
 def test_config_endpoint_includes_amrwb_and_presets(client: TestClient) -> None:

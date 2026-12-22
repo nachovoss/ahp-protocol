@@ -13,8 +13,8 @@ class MFSKModem(BaseModem):
     """Non-coherent M-FSK modem supporting two configurations:
 
     - ``"mfsk"``: Single-tone 16-FSK across 625-2500 Hz (125 Hz orthogonal spacing,
-      4 bits/symbol, 500 bps raw at 8 ms symbol duration).
-    - ``"mfsk_fast"``: Dual-band 8-FSK (6 bits/symbol, 750 bps raw) using two
+      4 bits/symbol, 444.4 bps raw including the 1 ms guard).
+    - ``"mfsk_fast"``: Dual-band 8-FSK (6 bits/symbol, 666.7 bps raw) using two
       orthogonal sub-bands inside 625-2750 Hz separated by a 375 Hz guard gap.
     """
 

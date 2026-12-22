@@ -1,0 +1,91 @@
+{
+  "warning": "Public test keys only",
+  "input": {
+    "ref": "AHP-003",
+    "seats": 2
+  },
+  "sample_rate": 8000,
+  "private_test_keys": [
+    "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+    "202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f"
+  ],
+  "public_keys": [
+    "8f40c5adb68f25624ae5b214ea767a6ec94d829d3d7b5e1ad1ba6f3e2138285f",
+    "358072d6365880d1aeea329adf9121383851ed21a28e3b75e965d0d2cd166254"
+  ],
+  "bursts": [
+    {
+      "wav": "00_probe.wav",
+      "kind": "PROBE",
+      "wire": "",
+      "rs": ""
+    },
+    {
+      "wav": "01_tone_ack.wav",
+      "kind": "TONE_ACK",
+      "wire": "",
+      "rs": ""
+    },
+    {
+      "wav": "02_key_exchange.wav",
+      "kind": "KEY_EXCHANGE",
+      "wire": "a4040000000200281929aae5030f0000000600288f40c5adb68f25624ae5b214ea767a6ec94d829d3d7b5e1ad1ba6f3e2138285f",
+      "rs": "003431119581a4040000000200281929aae5030f0000000600288f40c5adb68f25624ae5b214ea767a6ec94d829d3d7b5e1ad1ba6f3e2138285fd07590c4d764"
+    },
+    {
+      "wav": "03_key_exchange.wav",
+      "kind": "KEY_EXCHANGE",
+      "wire": "a404000100020028e2942537030f000000060028358072d6365880d1aeea329adf9121383851ed21a28e3b75e965d0d2cd166254",
+      "rs": "003431119581a404000100020028e2942537030f000000060028358072d6365880d1aeea329adf9121383851ed21a28e3b75e965d0d2cd166254929c907c6c72"
+    },
+    {
+      "wav": "04_data.wav",
+      "kind": "DATA",
+      "wire": "a40100000002002885c3c205000000000000000000000000391d68f8f59eabcaa8a9b57b7277a48f4e115bdbf22faaadf907d73b",
+      "rs": "003431119581a40100000002002885c3c205000000000000000000000000391d68f8f59eabcaa8a9b57b7277a48f4e115bdbf22faaadf907d73bcfda433e88a6"
+    },
+    {
+      "wav": "05_ack.wav",
+      "kind": "ACK",
+      "wire": "a40200000002001c1f2d47f00000000000000000000000009366657b873b09732568e2634f8322cc",
+      "rs": "002885235cd2a40200000002001c1f2d47f00000000000000000000000009366657b873b09732568e2634f8322cc5292fc91e8bb"
+    },
+    {
+      "wav": "06_data.wav",
+      "kind": "DATA",
+      "wire": "a401000100020008c29611f8335a7ce8f7b20926",
+      "rs": "0014cc9f2e69a401000100020008c29611f8335a7ce8f7b20926da2f63220d3d"
+    },
+    {
+      "wav": "07_ack.wav",
+      "kind": "ACK",
+      "wire": "a40200010002001c54b5c0490000000000000000000000014b8d3cf2edb5f735fb8226e155e8313d",
+      "rs": "002885235cd2a40200010002001c54b5c0490000000000000000000000014b8d3cf2edb5f735fb8226e155e8313d4bf939c4b9bb"
+    },
+    {
+      "wav": "08_eof.wav",
+      "kind": "EOF",
+      "wire": "a40500020002001cee18c25a000000000000000000000001aebf57da26ab747168631d568ade5aad",
+      "rs": "002885235cd2a40500020002001cee18c25a000000000000000000000001aebf57da26ab747168631d568ade5aad028cdcefa830"
+    },
+    {
+      "wav": "09_eof_ack.wav",
+      "kind": "EOF_ACK",
+      "wire": "a40600020002001c86c26a7c0000000000000000000000025db8b3ecc5b08780df0f11886d489d7e",
+      "rs": "002885235cd2a40600020002001c86c26a7c0000000000000000000000025db8b3ecc5b08780df0f11886d489d7e76b7814056ff"
+    }
+  ],
+  "aad_prefix": "4148502f33e2399331036f506ca3caec2b0842f8fe546e9bc214772db80cf3e2e6fb935283",
+  "cbor": "a263726566674148502d30303365736561747302",
+  "data_ciphertext": "000000000000000000000000391d68f8f59eabcaa8a9b57b7277a48f4e115bdbf22faaadf907d73b335a7ce8f7b20926",
+  "profiles": {
+    "mfsk_8000": 9760,
+    "mfsk_fast_8000": 6736,
+    "ofdm_dbpsk_8000": 4864,
+    "ofdm_dqpsk_8000": 2784,
+    "mfsk_16000": 19520,
+    "mfsk_fast_16000": 13472,
+    "ofdm_dbpsk_16000": 9728,
+    "ofdm_dqpsk_16000": 5568
+  }
+}

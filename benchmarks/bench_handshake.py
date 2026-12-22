@@ -1,16 +1,15 @@
-"""Experiment 1: Acoustic handshake ROC, TPR/FPR, and detection latency benchmark."""
+"""Experiment 1: Acoustic handshake TPR/FPR, and detection latency benchmark."""
 
 from __future__ import annotations
 
 import csv
 import time
-from pathlib import Path
 
 import matplotlib.pyplot as plt
 import numpy as np
 
 from ahp.channel import create_codec
-from ahp.config import AHPConfig, SAMPLE_RATE, TONE_DURATION_MS
+from ahp.config import AHPConfig, TONE_DURATION_MS
 from ahp.handshake import GoertzelDetector, generate_tone
 from ahp.speech_sim import (
     generate_dtmf_sequence,
@@ -312,7 +311,7 @@ def run_handshake_benchmark(
     ax.set_xticks(snr_list)
     ax.legend(loc="lower right", fontsize=7.1, ncol=1)
 
-    # (b) Detection latency vs SNR with 50 ms spec threshold
+    # (b) Detection latency vs SNR with 50 ms reference target
     ax = axes[1]
     for codec_spec in codecs:
         rows_c = [r for r in tpr_rows if r["codec"] == codec_spec and r["latency_ms_mean"] != ""]
@@ -330,11 +329,11 @@ def run_handshake_benchmark(
         )
         ax.fill_between(xs, np.maximum(0.0, ys - yerr), ys + yerr, color=st["color"], alpha=0.12)
 
-    ax.axhline(50.0, color=OKABE_ITO["vermilion"], linestyle="--", linewidth=1.5, label="Spec Limit (50 ms)")
+    ax.axhline(50.0, color=OKABE_ITO["vermilion"], linestyle="--", linewidth=1.5, label="Target (50 ms)")
     ax.set_xlabel("Channel SNR (dB)")
     ax.set_ylabel("Detection Latency (ms)")
     ax.set_title("(b) Goertzel Detection Latency")
-    ax.set_ylim(0, 62)
+    ax.set_ylim(0, 85)
     ax.set_xticks(snr_list)
     ax.legend(loc="upper right", fontsize=6.9, ncol=2)
 

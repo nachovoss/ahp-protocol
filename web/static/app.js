@@ -661,7 +661,7 @@
 
       case "handshake_probe":
         renderGoertzelBins(evt.bins);
-        if (typeof evt.latency_ms === "number") {
+        if (evt.detected && typeof evt.latency_ms === "number") {
           $("detectLatencyVal").textContent = `${evt.latency_ms.toFixed(1)} ms`;
           $("badgeDetect").classList.add(evt.latency_ms < 50 ? "pass" : "fail");
         }
@@ -674,17 +674,17 @@
 
       case "handshake_ack":
         renderGoertzelBins(evt.bins);
-        if (typeof evt.latency_ms === "number") {
+        if (evt.detected && typeof evt.latency_ms === "number") {
           $("detectLatencyVal").textContent = `${evt.latency_ms.toFixed(1)} ms`;
           $("badgeDetect").classList.add(evt.latency_ms < 50 ? "pass" : "fail");
         }
         if (typeof evt.prominence_db === "number") $("goertzelProm").textContent = `${evt.prominence_db.toFixed(1)} dB`;
         if (typeof evt.energy_ratio === "number") $("goertzelRatio").textContent = evt.energy_ratio.toFixed(2);
-        if (typeof evt.context_switch_ms === "number") {
+        if (evt.detected && typeof evt.context_switch_ms === "number") {
           $("contextSwitchVal").textContent = `${evt.context_switch_ms.toFixed(3)} ms`;
           $("badgeSwitch").classList.add(evt.context_switch_ms < 100 ? "pass" : "fail");
         }
-        $("linkSub").textContent = `ACK locked! Muting ASR/TTS`;
+        $("linkSub").textContent = evt.detected ? "Tone reply detected • negotiating" : "No tone reply detected";
         appendTranscript("system", "IN-BAND ACK", `Dual-tone 2125/2875 Hz • switch=${(evt.context_switch_ms || 0).toFixed(3)} ms`, evt.t_ms);
         processAudioEvent(evt);
         break;
@@ -729,7 +729,18 @@
         break;
       }
 
+      case "pause":
+        processAudioEvent(evt);
+        break;
+      case "control":
+        state.wireBytesTotal += Number(evt.wire_bytes || 0);
+        $("wireBytesTotal").textContent = `${state.wireBytesTotal} B`;
+        appendWireLog(`${evt.kind} • ${evt.received ? "received" : "missing"}`, "info");
+        processAudioEvent(evt);
+        break;
       case "resume_request":
+        state.wireBytesTotal += Number(evt.wire_bytes || 0);
+        $("wireBytesTotal").textContent = `${state.wireBytesTotal} B`;
         $("linkSub").textContent = `RESUME_REQUEST seq=${evt.missing_seq}`;
         appendWireLog(`RESUME_REQUEST #${evt.resume_count} -> missing seq #${evt.missing_seq}`, "resumed");
         processAudioEvent(evt);
@@ -764,25 +775,26 @@
           $("disconnectVal").textContent = `${evt.disconnect_ms.toFixed(3)} ms`;
           $("badgeDisconnect").classList.add(evt.disconnect_ms < 50 ? "pass" : "fail");
         }
-        $("linkSub").textContent = `EOF_ACK teardown (${(evt.disconnect_ms || 0).toFixed(3)} ms)`;
+        $("linkSub").textContent = `Local teardown (${(evt.disconnect_ms || 0).toFixed(3)} ms)`;
         appendWireLog(`TEARDOWN: disconnect=${(evt.disconnect_ms || 0).toFixed(3)} ms`, "info");
         processAudioEvent(evt);
         break;
 
       case "session_complete": {
         const m = evt.metrics || {};
+        appendWireLog(`Receipt: ${m.outcome} • ${m.ack_frames} ACK • ${m.timeout_retries} timeouts`, "info");
         if (typeof evt.speedup_x === "number" && evt.speedup_x > 0) {
           $("speedupVal").textContent = `${evt.speedup_x.toFixed(2)}×`;
-          $("speedupVal").title = `Voice AI baseline: ${(evt.voice_baseline_s || 0).toFixed(1)} s vs AHP: ${((m.total_audio_ms || 0) / 1000).toFixed(2)} s`;
+          $("speedupVal").title = `Modeled speech time ${(evt.voice_baseline_s || 0).toFixed(1)} s vs AHP: ${((m.total_audio_ms || 0) / 1000).toFixed(2)} s`;
         }
         if (m.fallback_to_voice) {
           $("linkSub").textContent = "Fallback complete — Voice call continued";
           setWsStatus("Fallback to Voice complete", "online");
         } else if (m.success) {
           $("linkSub").textContent = `Verified • ${((m.total_audio_ms || 0) / 1000).toFixed(2)} s audio • ${m.frames_retransmitted || 0} retx`;
-          setWsStatus("Call complete (AEAD Verified)", "online");
+          setWsStatus("Delivery confirmed", "online");
         } else {
-          $("linkSub").textContent = "Session ended without full transfer";
+          $("linkSub").textContent = "Session ended without confirmation";
           setWsStatus("Session incomplete", "error");
         }
         endCallUI();
@@ -922,9 +934,9 @@
       const codecs = exp1.codecs || {};
       const amr12 = codecs["amrwb_12.65k"] || codecs["opus_24k"] || {};
       cards.push({
-        label: "Handshake Latency",
+        label: "AMR-WB 12.65 detection",
         val: amr12.latency_ms_at_20db != null ? `${amr12.latency_ms_at_20db.toFixed(1)} ms` : "—",
-        note: `Spec < 50 ms • TPR@10dB: ${((amr12.tpr_at_10db ?? 1) * 100).toFixed(0)}%`,
+        note: `Mean at 20 dB • TPR at 10 dB ${((amr12.tpr_at_10db ?? 1) * 100).toFixed(0)}%`,
         good: true,
       });
 
@@ -932,30 +944,31 @@
       cards.push({
         label: "Context Switch",
         val: sc.max_context_switch_ms != null ? `${sc.max_context_switch_ms.toFixed(3)} ms` : "—",
-        note: "Max E2E (spec < 100 ms)",
+        note: "Local CPU time • target < 100 ms",
         good: !!sc.context_switch_lt_100ms,
       });
       cards.push({
         label: "Teardown / Disconnect",
         val: sc.max_disconnect_ms != null ? `${sc.max_disconnect_ms.toFixed(3)} ms` : "—",
-        note: "Max E2E (spec < 50 ms)",
+        note: "Local CPU time • target < 50 ms",
         good: !!sc.disconnect_lt_50ms,
       });
 
       const fpr = (exp1.fpr || {}).speech_60s || {};
+      const dtmf = (exp1.fpr || {}).dtmf_matrix || {};
       cards.push({
-        label: "False Positive Rate",
-        val: fpr.fpr != null ? `${(fpr.fpr * 100).toFixed(1)}%` : "0.0%",
-        note: `Speech: ${fpr.false_positives ?? 0}/${fpr.trials ?? 60} • DTMF: 0%`,
+        label: "Synthetic speech triggers",
+        val: fpr.fpr != null ? `${(fpr.fpr * 100).toFixed(1)}%` : "—",
+        note: `Speech ${fpr.false_positives ?? "—"}/${fpr.trials ?? "—"} • DTMF ${dtmf.false_positives ?? "—"}/${dtmf.trials ?? "—"}`,
         good: (fpr.false_positives || 0) === 0,
       });
 
       const arq10 = (s.exp3_arq || {}).savings_at_10pct_loss || {};
       if (arq10.byte_savings_pct != null) {
         cards.push({
-          label: "ARQ Resume Savings",
+          label: "Modeled retry savings",
           val: `−${arq10.byte_savings_pct.toFixed(1)}%`,
-          note: `Bytes @ 10% loss • −${(arq10.retransmit_savings_pct || 0).toFixed(1)}% retx`,
+          note: `Ideal feedback at 10% loss • −${(arq10.retransmit_savings_pct || 0).toFixed(1)}% retx`,
           good: true,
         });
       }
@@ -963,7 +976,7 @@
       const lg = ((s.exp4_e2e || {}).speedups || {}).large_flight || {};
       if (lg.speedup_x != null) {
         cards.push({
-          label: "Peak Speedup vs Voice",
+          label: "Peak ratio vs modeled speech",
           val: `${lg.speedup_x.toFixed(2)}×`,
           note: `Large flight: ${lg.fastest_ahp_s} s vs ${lg.voice_baseline_s} s`,
           good: true,

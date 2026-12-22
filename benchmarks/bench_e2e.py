@@ -118,7 +118,6 @@ def build_agent_payloads() -> dict[str, dict]:
 
 def _count_structured_tokens(obj: dict) -> tuple[int, int]:
     """Count prose words vs alphanumeric/symbol critical chars to read aloud."""
-    raw = json.dumps(obj, separators=(",", ":"))
     alnum_critical = 0
     words = 0
 
@@ -172,16 +171,33 @@ def _voice_ai_baseline_duration_s(obj: dict, turns: int) -> dict:
     }
 
 
-def _voice_ai_exact_match_pct(snr_db: float, critical_chars: int) -> float:
-    """Analytical ASR exact-match probability (%) for spelling K critical chars at given SNR.
-
-    Logistic character error rate model calibrated to typical telephony ASR performance
-    on spelled-out alphanumeric codes: ~0.2% CER at 30 dB, ~1.5% at 15 dB, ~8% at 5 dB, ~20% at 0 dB.
-    """
-    cer = 0.001 + 0.35 / (1.0 + float(np.exp(0.24 * (snr_db - 1.5))))
-    cer = float(np.clip(cer, 0.0005, 0.5))
-    exact_match = (1.0 - cer) ** critical_chars
-    return 100.0 * exact_match
+def reliability_sweep(out, n=30):
+    """Measure, never impute, end-to-end outcomes. PCM with noise, synthetic KYC."""
+    msg = build_agent_payloads()["small_kyc"]
+    rows = []
+    for snr in (-8, -6, -4, -2, 0, 5, 10, 15, 20, 25, 30):
+        for trial in range(n):
+            seed = 14000 + trial
+            ch = TelephonyChannel(codec=create_codec("pcm"), snr_db=snr, seed=seed)
+            rx, m, _ = run_ahp_session(msg, ch, config=AHPConfig(max_retries=2))
+            rows.append(dict(snr_db=snr, trial=trial, seed=seed, status=m.outcome,
+                             delivered=int(m.delivered), exact=int(m.delivered and rx == msg),
+                             confirmed=int(m.confirmed and rx == msg), seconds=m.total_audio_ms/1000,
+                             retries=m.frames_retransmitted))
+    with (out / "reliability.csv").open("w", newline="", encoding="utf-8") as f:
+        writer = csv.DictWriter(f, fieldnames=list(rows[0]))
+        writer.writeheader()
+        writer.writerows(rows)
+    summary = []
+    for snr in (-8, -6, -4, -2, 0, 5, 10, 15, 20, 25, 30):
+        group = [r for r in rows if r["snr_db"] == snr]
+        accepted = sum(r["delivered"] for r in group)
+        exact = sum(r["exact"] for r in group)
+        confirmed = sum(r["confirmed"] for r in group)
+        summary.append(dict(snr_db=snr, trials=n, deliveries=accepted, exact=exact,
+                            confirmations=confirmed, conditional=exact/accepted if accepted else None,
+                            completion=confirmed/n))
+    return summary
 
 
 def _benchmark_compression(payloads: dict[str, dict]) -> list[dict]:
@@ -258,9 +274,9 @@ def run_e2e_benchmark() -> dict:
     payloads = build_agent_payloads()
     turn_map = {"small_kyc": 2, "medium_medical": 3, "large_flight": 4}
     payload_labels = {
-        "small_kyc": "Small\n(~150 B KYC)",
-        "medium_medical": "Medium\n(~500 B Med)",
-        "large_flight": "Large\n(~1.5 KB Flight)",
+        "small_kyc": "Small\n(130 B KYC)",
+        "medium_medical": "Medium\n(437 B Med)",
+        "large_flight": "Large\n(1148 B Flight)",
     }
 
     # Test real E2E AHP sessions across real G.711 mu-law, Opus 24k, and AMR-WB 12.65k (VoLTE)
@@ -285,8 +301,8 @@ def run_e2e_benchmark() -> dict:
                 "method": "spoken_voice_ai_analytical",
                 "codec": "voice_baseline",
                 "phy_mode": "tts_asr_llm",
-                "success": True,
-                "aead_verified": False,
+                "success": "",
+                "aead_verified": "", "delivered": "", "confirmed": "", "outcome": "model", "compressed": "", "ack_frames": "", "data_start_ms": "",
                 "total_duration_s": vb["total_s"],
                 "handshake_ms": "",
                 "context_switch_ms": "",
@@ -324,7 +340,9 @@ def run_e2e_benchmark() -> dict:
                     "method": f"ahp_{codec_spec}_{phy_mode}",
                     "codec": codec_spec,
                     "phy_mode": phy_mode,
-                    "success": ok,
+                    "success": ok, "confirmed": metrics.confirmed, "delivered": metrics.delivered,
+                    "outcome": metrics.outcome, "compressed": metrics.compressed,
+                    "ack_frames": metrics.ack_frames, "data_start_ms": metrics.data_start_ms,
                     "aead_verified": metrics.aead_verified,
                     "total_duration_s": dur_s,
                     "handshake_ms": round(metrics.handshake_total_ms, 2),
@@ -334,7 +352,7 @@ def run_e2e_benchmark() -> dict:
                     "frames_total": metrics.frames_total,
                     "compressed_bytes": metrics.payload_compressed_bytes,
                     "speedup_vs_voice": round(vb["total_s"] / max(dur_s, 1e-6), 2) if ok else 0.0,
-                    "methodology": "measured_ahp_session_real_codec",
+                    "methodology": "offline_audio_session",
                 }
             )
 
@@ -359,7 +377,7 @@ def run_e2e_benchmark() -> dict:
                     "llm_inference_s": 0.8,
                     "tts_ttfb_s": 0.4,
                     "confirm_readback_s_per_turn": 2.5,
-                    "asr_cer_model": "0.001 + 0.35 / (1 + exp(0.24 * (snr_db - 1.5)))",
+
                 },
                 "compression": compression_stats,
                 "ciphers": cipher_stats,
@@ -382,23 +400,26 @@ def run_e2e_benchmark() -> dict:
         ("ahp_amrwb_12.65k_mfsk", "AHP AMR-WB 12.65k (16-FSK)", OKABE_ITO["orange"]),
         ("ahp_opus_24k_ofdm_dbpsk", "AHP Opus 24k (OFDM-DBPSK)", OKABE_ITO["green"]),
     ]
-    # Keep only AHP methods that actually succeeded on all 3 payloads (always show voice baseline)
+    # Retain failures and mark their elapsed time.
     active_series = []
     for method_key, lbl, color in series:
         sub = [next(r for r in e2e_rows if r["payload"] == pn and r["method"] == method_key) for pn in pnames]
-        if method_key == "spoken_voice_ai_analytical" or all(r["success"] for r in sub):
-            active_series.append((method_key, lbl, color, [float(r["total_duration_s"]) for r in sub]))
+        active_series.append((method_key, lbl, color, [float(r["total_duration_s"]) for r in sub]))
 
     max_y = max(val for s in active_series for val in s[3])
     width = 0.84 / len(active_series)
     for idx, (_mk, lbl, color, vals) in enumerate(active_series):
         offset = (idx - (len(active_series) - 1) / 2.0) * width
         bars = ax.bar(x + offset, vals, width=width * 0.93, color=color, edgecolor="#333333", linewidth=0.55, label=lbl)
-        for bar, v in zip(bars, vals):
+        for ordinal, (bar, v) in enumerate(zip(bars, vals)):
+            row = next(r for r in e2e_rows if r["payload"] == pnames[ordinal] and r["method"] == _mk)
+            failed = row["success"] is False
+            if failed:
+                bar.set_hatch("//")
             ax.text(
                 bar.get_x() + bar.get_width() / 2.0,
                 v + max_y * 0.015,
-                f"{v:.1f}s",
+                "FAIL" if failed else f"{v:.1f}s",
                 ha="center",
                 va="bottom",
                 fontsize=5.9,
@@ -411,23 +432,17 @@ def run_e2e_benchmark() -> dict:
     ax.set_ylim(0, max(v for s in active_series for v in s[3]) * 1.24)
     ax.legend(loc="upper left", fontsize=7.3)
 
-    # (b) Analytical exact-match reliability vs SNR
+    sweep = reliability_sweep(results_dir)
     ax = axes[0, 1]
-    snr_grid = np.linspace(0, 30, 31)
-    ax.axhline(100.0, color=OKABE_ITO["blue"], linestyle="-", linewidth=2.2, label="AHP (AEAD + CRC-32, exact)")
-    for pname, color, ls in [
-        ("small_kyc", OKABE_ITO["green"], "--"),
-        ("medium_medical", OKABE_ITO["orange"], "-."),
-        ("large_flight", OKABE_ITO["vermilion"], ":"),
-    ]:
-        k_chars = voice_baselines[pname]["critical_chars"]
-        ys = [_voice_ai_exact_match_pct(float(s), k_chars) for s in snr_grid]
-        ax.plot(snr_grid, ys, color=color, linestyle=ls, linewidth=1.9, label=f"Voice ASR (model): {pname.split('_')[0].title()} ({k_chars} ch)")
-    ax.set_xlabel("Channel SNR (dB)")
-    ax.set_ylabel("Critical-Field Exact Match (%)")
-    ax.set_title("(b) Exact-Match Reliability (Analytical ASR Model)")
+    grid = [r["snr_db"] for r in sweep]
+    ax.plot(grid, [100*r["completion"] for r in sweep], "o-", label="Exact confirmed / attempts")
+    ax.plot(grid, [100*r["conditional"] if r["conditional"] is not None else np.nan
+                   for r in sweep], "s--", label="Exact / locally delivered")
+    ax.set_xlabel("PCM + white noise · SNR (dB)")
+    ax.set_ylabel("Observed rate (%)")
+    ax.set_title("(b) KYC · 16-FSK · 30 sessions per point")
     ax.set_ylim(-4, 108)
-    ax.legend(loc="lower right", fontsize=7.3)
+    ax.legend(loc="lower right", fontsize=7.2)
 
     # (c) Compression: JSON vs CBOR vs CBOR+zlib
     ax = axes[1, 0]
@@ -499,6 +514,7 @@ def run_e2e_benchmark() -> dict:
         "figure_png": str(png_path),
         "figure_pdf": str(pdf_path),
         "speedups": speedups,
+        "reliability": sweep,
         "compression": compression_stats,
         "ciphers": cipher_stats,
         "e2e_rows": e2e_rows,

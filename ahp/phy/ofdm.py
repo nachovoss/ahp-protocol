@@ -8,7 +8,7 @@ from ahp.config import SAMPLE_RATE
 from ahp.phy.base import BaseModem, bits_to_bytes, bytes_to_bits, find_chirp_sync
 
 # 20 active subcarrier indices inside 562.5-2812.5 Hz (df = 62.5 Hz for N_fft=256 @ 16 kHz).
-_ACTIVE_BINS_256: np.ndarray = np.array(
+_ACTIVE_BINS: np.ndarray = np.array(
     [9, 11, 13, 15, 17, 19, 21, 23, 25, 27, 28, 30, 32, 34, 36, 38, 40, 42, 44, 45],
     dtype=np.int32,
 )
@@ -45,16 +45,18 @@ class OFDMModem(BaseModem):
             fec_nsym=fec_nsym,
         )
         self.mode = mode
-        self.n_fft = 256
-        self.n_cp = 64
+        if sample_rate not in (8000, 16000):
+            raise ValueError("OFDM requires 8 or 16 kHz PCM")
+        self.n_fft = sample_rate * 16 // 1000
+        self.n_cp = self.n_fft // 4
         self.sym_samples = self.n_fft + self.n_cp
-        self.active_bins = _ACTIVE_BINS_256.copy()
+        self.active_bins = _ACTIVE_BINS.copy()
         self.n_carriers = int(self.active_bins.shape[0])
         self.bits_per_carrier = 1 if mode == "ofdm_dbpsk" else 2
         self.bits_per_symbol = self.n_carriers * self.bits_per_carrier
 
         # Offset FFT start slightly before the end of CP to absorb symmetric timing jitter.
-        self._rx_cp_skip = self.n_cp - 8
+        self._rx_cp_skip = self.n_cp - self.n_fft // 32
         self._target_rms = 0.22
         self._clip_peak = 0.78
 

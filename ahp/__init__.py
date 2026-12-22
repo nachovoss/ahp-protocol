@@ -1,4 +1,4 @@
-"""Audio Handshake Protocol (AHP) Phase 1 Proof of Concept package."""
+"""Audio Handshake Protocol (AHP) experimental transport package."""
 
 from ahp.config import (
     ACK_FREQS_HZ,
@@ -23,7 +23,10 @@ from ahp.types import (
     ToneType,
 )
 
+from ahp.endpoint import Endpoint
+
 __all__ = [
+    "Endpoint",
     "SAMPLE_RATE",
     "PASSBAND_LOW_HZ",
     "PASSBAND_HIGH_HZ",

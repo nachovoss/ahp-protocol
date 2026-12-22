@@ -83,7 +83,6 @@ def generate_tone(
 
 def _goertzel_power(windowed: np.ndarray, freq_hz: float, sample_rate: int) -> float:
     """Compute single-frequency DFT power ``|X(f)|^2`` via the Goertzel recurrence."""
-    n = windowed.shape[0]
     omega = 2.0 * np.pi * freq_hz / float(sample_rate)
     coeff = 2.0 * np.cos(omega)
     s_prev = 0.0

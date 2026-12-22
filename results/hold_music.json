@@ -1,0 +1,32 @@
+{
+  "corpus": "Asterisk music on hold, Opsound 2.03 WAV",
+  "source": "https://downloads.asterisk.org/pub/telephony/sounds/releases/asterisk-moh-opsound-wav-2.03.tar.gz",
+  "sha256": "449fb810d16502c3052fedf02f7e77b36206ac5a145f3dacf4177843a2fcb538",
+  "unit": "non-overlapping detector decisions, per file",
+  "paths": [
+    {
+      "files": 5,
+      "hours": 0.30745798611111114,
+      "sample_rate": 16000,
+      "mulaw": false,
+      "events": {
+        "PROBE": 0,
+        "ACK": 0
+      },
+      "events_per_hour": 0.0,
+      "poisson_upper95_zero": 9.743550042220644
+    },
+    {
+      "files": 5,
+      "hours": 0.30745798611111114,
+      "sample_rate": 8000,
+      "mulaw": true,
+      "events": {
+        "PROBE": 0,
+        "ACK": 0
+      },
+      "events_per_hour": 0.0,
+      "poisson_upper95_zero": 9.743550042220644
+    }
+  ]
+}

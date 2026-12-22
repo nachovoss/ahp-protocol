@@ -48,7 +48,7 @@ SHORT_LABELS = {
 
 
 def _build_demo_payload() -> dict:
-    """Create a structured booking payload guaranteed to produce >= 12 fragments."""
+    """Create the synthetic appointment handoff used in the audio demo."""
     return {
         "type": "agent_booking_handoff",
         "transaction_uuid": "c4f9b2a1-8e73-4d20-b951-6a8f0c3d2e17",
@@ -119,7 +119,7 @@ def _plot_call_spectrogram(
     ax_wave.set_ylabel("Amplitude")
     ax_wave.set_ylim(-1.08, 1.18)
     ax_wave.set_title(
-        f"AHP Call Recording: Agent A ↔ Agent B ({codec_label}, {phy_label}, Burst Loss @ Frame #{drop_idx})",
+        f"AHP simulated call: Agent A ↔ Agent B ({codec_label}, {phy_label}, Burst Loss @ Frame #{drop_idx})",
         fontsize=11.0,
         fontweight="bold",
         pad=10,
@@ -242,7 +242,7 @@ def main() -> int:
     use_compress = est_frames_comp >= 10
     drop_idx = 8 if (use_compress or (raw_cbor_len + 28) // chunk_size >= 9) else 4
 
-    print("=== AHP Phase 1 Demo Calls ===")
+    print("=== AHP draft 3 Demo Calls ===")
     print(
         f"Payload JSON size: {len(json.dumps(payload).encode('utf-8'))} B "
         f"(CBOR={raw_cbor_len} B, zlib={comp_len} B, compress={use_compress})"
@@ -269,15 +269,15 @@ def main() -> int:
     assert audio_m2m is not None, "Expected recorded audio waveform for Call 1"
 
     wav1_path = results_dir / "demo_ahp_call.wav"
-    sf.write(str(wav1_path), audio_m2m, SAMPLE_RATE, subtype="PCM_16")
+    sf.write("results/" + wav1_path.name, audio_m2m, SAMPLE_RATE, subtype="PCM_16")
 
     print("\n--- Call 1: Agent A <-> Agent B (Opus 24 kbps, MFSK) ---")
     print(f"Success:               {metrics_m2m.success}")
     print(f"AEAD verified:         {metrics_m2m.aead_verified}")
     print(f"Exact payload match:   {rx_payload == payload}")
-    print(f"Detection latency:     {metrics_m2m.detection_latency_ms:.2f} ms (spec < 50 ms)")
-    print(f"Context switch:        {metrics_m2m.context_switch_ms:.3f} ms (spec < 100 ms)")
-    print(f"Disconnect latency:    {metrics_m2m.disconnect_ms:.3f} ms (spec < 50 ms)")
+    print(f"Detection latency:     {metrics_m2m.detection_latency_ms:.2f} ms (local target < 50 ms)")
+    print(f"Context switch:        {metrics_m2m.context_switch_ms:.3f} ms (local target < 100 ms)")
+    print(f"Disconnect latency:    {metrics_m2m.disconnect_ms:.3f} ms (local target < 50 ms)")
     print(f"Frames total / sent:   {metrics_m2m.frames_total} / {metrics_m2m.frames_sent}")
     print(f"Frames retransmitted:  {metrics_m2m.frames_retransmitted} (RESUME_REQUESTs={metrics_m2m.resume_requests})")
     print(f"Wire bytes sent:       {metrics_m2m.wire_bytes_sent} B")
@@ -312,7 +312,7 @@ def main() -> int:
     assert audio_human is not None, "Expected recorded audio waveform for Call 2"
 
     wav2_path = results_dir / "demo_human_fallback.wav"
-    sf.write(str(wav2_path), audio_human, SAMPLE_RATE, subtype="PCM_16")
+    sf.write("results/" + wav2_path.name, audio_human, SAMPLE_RATE, subtype="PCM_16")
 
     print("\n--- Call 2: Agent A <-> Human Fallback (Opus 24 kbps) ---")
     print(f"Success:               {metrics_human.success}")
@@ -330,12 +330,14 @@ def main() -> int:
         json.dump(
             {
                 "call1_m2m": {
-                    "wav_path": str(wav1_path),
+                    "wav_path": "results/" + wav1_path.name,
                     "duration_s": round(len(audio_m2m) / SAMPLE_RATE, 3),
                     "drop_frame_index": drop_idx,
                     "success": metrics_m2m.success,
                     "exact_payload_match": (rx_payload == payload),
                     "aead_verified": metrics_m2m.aead_verified,
+                    "confirmed": metrics_m2m.confirmed,
+                    "delivered": metrics_m2m.delivered,
                     "detection_latency_ms": round(metrics_m2m.detection_latency_ms, 3),
                     "context_switch_ms": round(metrics_m2m.context_switch_ms, 3),
                     "disconnect_ms": round(metrics_m2m.disconnect_ms, 3),
@@ -347,7 +349,7 @@ def main() -> int:
                     "state_timeline": metrics_m2m.state_timeline,
                 },
                 "call2_human": {
-                    "wav_path": str(wav2_path),
+                    "wav_path": "results/" + wav2_path.name,
                     "duration_s": round(len(audio_human) / SAMPLE_RATE, 3),
                     "success": metrics_human.success,
                     "fallback_to_voice": metrics_human.fallback_to_voice,

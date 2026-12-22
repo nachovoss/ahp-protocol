@@ -1,38 +1,40 @@
-name: CI
-
-on:
-  push:
-    branches: ["main"]
-  pull_request:
-    branches: ["main"]
-
+name: Test draft 3
+on: [push, pull_request]
+permissions:
+  contents: read
 jobs:
-  test:
+  portable:
     runs-on: ubuntu-latest
-
     steps:
-      - name: Check out repository
-        uses: actions/checkout@v4
-
-      - name: Install ffmpeg with Opus and AMR-WB support
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y ffmpeg libvo-amrwbenc0
-          ffmpeg -hide_banner -codecs | grep -E "libopus|libvo_amrwbenc|pcm_mulaw|pcm_alaw"
-
-      - name: Set up Python 3.12
-        uses: actions/setup-python@v5
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-          cache: "pip"
-
-      - name: Install package with dev extras
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - run: python -m pip install . pytest soundfile
+      - run: python -m pytest -q tests/test_draft3.py tests/test_interop.py tests/test_crypto_framing.py tests/test_vectors.py tests/test_artifacts.py
+      - run: python -m pip wheel --no-deps . -w dist
+      - run: node --check web/static/app.js
+  codecs:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - name: Install full FFmpeg and verify actual encoders
+        shell: pwsh
         run: |
-          python -m pip install --upgrade pip
-          pip install -e ".[dev]"
-
-      - name: Run full pytest suite
-        run: pytest -v
-
-      - name: Validate LaTeX paper bundle
-        run: python paper/build_overleaf_zip.py
+          choco install ffmpeg-full -y --no-progress
+          $encoders = ffmpeg -hide_banner -encoders | Out-String
+          foreach ($codec in 'libopus','libvo_amrwbenc','pcm_mulaw','pcm_alaw') {
+            if ($encoders -notmatch $codec) { throw "Missing $codec" }
+          }
+      - run: python -m pip install -e ".[dev]"
+      - run: python -m pytest -q
+      - run: python paper/build_overleaf_zip.py

@@ -12,7 +12,6 @@ from ahp.channel import create_codec
 from ahp.config import SAMPLE_RATE
 from ahp.phy import create_modem
 from benchmarks.plotting import (
-    CODEC_STYLES,
     PHY_STYLES,
     add_awgn,
     apply_paper_style,
@@ -37,18 +36,6 @@ DEFAULT_CODECS = [
 ]
 DEFAULT_PHY_MODES = ["mfsk", "mfsk_fast", "ofdm_dbpsk", "ofdm_dqpsk"]
 DEFAULT_SNR_DB = [0, 5, 10, 15, 20, 25, 30, 35]
-
-
-def _bit_errors(tx: bytes, rx: bytes) -> tuple[int, int]:
-    """Compute bit errors between tx and rx bytes (length mismatch penalized at 0.5 BER)."""
-    total_bits = len(tx) * 8
-    min_len = min(len(tx), len(rx))
-    errs = 0
-    for i in range(min_len):
-        errs += int((tx[i] ^ rx[i]).bit_count())
-    if len(rx) != len(tx):
-        errs += 4 * abs(len(tx) - len(rx))  # 0.5 expected bit error per missing/extra byte
-    return min(errs, total_bits), total_bits
 
 
 def run_phy_benchmark(
@@ -125,6 +112,7 @@ def run_phy_benchmark(
                 for snr_db in snr_list:
                     total_bit_errs = 0
                     total_bits = 0
+                    erasures = 0
                     pkt_errs = 0
                     sync_hits = 0
                     fec_corr_sum = 0
@@ -147,12 +135,11 @@ def run_phy_benchmark(
                             total_bits += payload_bytes * 8
                         else:
                             pkt_errs += 1
-                            if sync_found and len(rx_bytes) > 0:
-                                be, tb = _bit_errors(payloads[i], rx_bytes)
+                            if sync_found and len(rx_bytes) == payload_bytes:
+                                total_bit_errs += sum((a ^ b).bit_count() for a, b in zip(payloads[i], rx_bytes))
+                                total_bits += payload_bytes * 8
                             else:
-                                be, tb = (payload_bytes * 8) // 2, payload_bytes * 8
-                            total_bit_errs += be
-                            total_bits += tb
+                                erasures += 1
                         total_airtime_s += tx_durations_s[i]
 
                     ber = total_bit_errs / max(total_bits, 1)
@@ -172,7 +159,9 @@ def run_phy_benchmark(
                             "raw_bitrate_bps": round(raw_bitrate, 1),
                             "avg_burst_ms": round(avg_tx_dur_s * 1000.0, 2),
                             "sync_rate": round(sync_rate, 4),
-                            "ber": round(ber, 6),
+                            "ber": round(ber, 6) if total_bits else None,
+                            "erased_frames": erasures,
+                            "bits_observed": total_bits,
                             "per": round(per, 4),
                             "goodput_bps": round(goodput_bps, 1),
                             "avg_fec_corrected": round(fec_corr_sum / trials, 3),
@@ -263,33 +252,36 @@ def run_phy_benchmark(
     ax.set_xticks(snr_list)
     ax.legend(loc="upper right", fontsize=7.0)
 
-    # (d) BER vs SNR on G.711 mu-law (FEC ON)
-    ax = axes[1, 0]
-    for phy_mode in phy_modes:
-        st = PHY_STYLES[phy_mode]
-        ys = [max(lookup("g711_ulaw", phy_mode, True, s)["ber"], 1e-4) for s in snr_list]
-        ax.plot(snr_list, ys, color=st["color"], marker=st["marker"], label=format_phy_label(phy_mode))
-    ax.set_yscale("log")
-    ax.set_ylim(8e-5, 1.0)
-    ax.set_xlabel("Channel SNR (dB)")
-    ax.set_ylabel("Bit Error Rate (log, floor 1e-4)")
-    ax.set_title("(d) G.711 μ-law: BER vs. SNR (RS FEC)")
-    ax.set_xticks(snr_list)
-    ax.legend(loc="lower left", fontsize=7.5)
-
-    # (e) BER vs SNR on Opus 24k (FEC ON)
-    ax = axes[1, 1]
-    for phy_mode in phy_modes:
-        st = PHY_STYLES[phy_mode]
-        ys = [max(lookup("opus_24k", phy_mode, True, s)["ber"], 1e-4) for s in snr_list]
-        ax.plot(snr_list, ys, color=st["color"], marker=st["marker"], label=format_phy_label(phy_mode))
-    ax.set_yscale("log")
-    ax.set_ylim(8e-5, 1.0)
-    ax.set_xlabel("Channel SNR (dB)")
-    ax.set_ylabel("Bit Error Rate (log, floor 1e-4)")
-    ax.set_title("(e) Opus 24 kbps: BER vs. SNR (RS FEC)")
-    ax.set_xticks(snr_list)
-    ax.legend(loc="lower left", fontsize=7.5)
+    # Give the AMR-WB rate sweep its own panels, keeping different denominators separate.
+    path = results_dir / "extended" / "matrix.csv"
+    matrix = {}
+    if path.exists():
+        with path.open(newline="", encoding="utf-8") as fh:
+            matrix = {(r["phy"], int(r["modem_input_bytes"]), float(r["amrwb_kbps"])): r
+                      for r in csv.DictReader(fh) if float(r["snr_db"]) == 20}
+    rates = sorted({key[2] for key in matrix})
+    counts = {int(row["n"]) for row in matrix.values()}
+    for col, size in enumerate((40, 52)):
+        ax = axes[1, col]
+        if len(rates) != 9 or len(counts) != 1 or any(
+            (mode, size, rate) not in matrix for mode in phy_modes for rate in rates
+        ):
+            ax.axis("off")
+            ax.text(.5, .5, "Run python -m benchmarks.extended first", ha="center",
+                    va="center", transform=ax.transAxes)
+            continue
+        for mode in phy_modes:
+            st = PHY_STYLES[mode]
+            ys = [float(matrix[mode, size, rate]["per_pct"]) for rate in rates]
+            ax.plot(range(len(rates)), ys, color=st["color"], marker=st["marker"],
+                    label=format_phy_label(mode))
+        ax.set_ylim(-4, 106)
+        ax.set_xticks(range(len(rates)), [f"{rate:.2f}" for rate in rates], rotation=30)
+        ax.set_xlabel("AMR-WB mode (kb/s), 20 dB SNR")
+        ax.set_ylabel("Frame errors (%)")
+        panel = "d" if col == 0 else "e"
+        ax.set_title(f"({panel}) {size} B modem input, {min(counts)} trials per point")
+        ax.legend(loc="center right", fontsize=7.0)
 
     # (f) Goodput vs SNR on Opus 24k (FEC ON vs OFF)
     ax = axes[1, 2]
@@ -306,7 +298,7 @@ def run_phy_benchmark(
     ax.legend(loc="upper left", fontsize=7.0)
 
     fig.suptitle(
-        f"AHP Physical Layer Comparison Across Telephony Codecs ({payload_bytes}-byte frames, RS nsym={fec_nsym}, N={trials} trials/pt)",
+        f"AHP modem comparison   |   Panels a, b, c and f use {payload_bytes} B inputs, {trials} trials per point",
         fontsize=11.5,
         fontweight="bold",
         y=1.01,

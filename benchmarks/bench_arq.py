@@ -1,4 +1,4 @@
-"""Experiment 3: ARQ selective RESUME_REQUEST vs. Naive Restart-from-0 benchmark."""
+"""Experiment 3: Stop-and-wait retry vs. restart with ideal feedback."""
 
 from __future__ import annotations
 
@@ -32,7 +32,7 @@ def _simulate_arq_trial(
     turnaround_s: float,
     loss_stream: np.ndarray,
     restart_from_zero: bool,
-    max_events: int = 5000,
+    max_events: int = 50000,
 ) -> tuple[int, float, int, int]:
     """Simulate one discrete-event ARQ transfer using real frame sizes and airtimes.
 
@@ -56,16 +56,20 @@ def _simulate_arq_trial(
 
         lost = bool(loss_stream[step])
         step += 1
+        # Ideal feedback: each DATA attempt gets one protected ACK or NACK.
+        wire_bytes += resume_wire_bytes
+        duration_s += resume_dur_s + turnaround_s
         if lost:
             resume_events += 1
-            wire_bytes += resume_wire_bytes
-            duration_s += resume_dur_s + turnaround_s
+            duration_s += 0.400
             if restart_from_zero:
                 seq = 0
             # Else selective RESUME_REQUEST keeps seq unchanged (resumes strictly from missing seq)
         else:
             seq += 1
 
+    if seq != total_frames:
+        raise RuntimeError("Censored trial, raise max_events before reporting costs")
     return wire_bytes, duration_s, retransmitted, resume_events
 
 
@@ -129,13 +133,13 @@ def run_arq_benchmark(
         AHPFrame(frame_type=FrameType.DATA, seq_num=0, total_seqs=total_frames, payload=b"\x55" * chunk_size)
     )
     sample_resume = encode_frame(
-        AHPFrame(frame_type=FrameType.RESUME_REQUEST, seq_num=10, total_seqs=total_frames, payload=b"")
+        AHPFrame(frame_type=FrameType.RESUME_REQUEST, seq_num=10, total_seqs=total_frames, payload=bytes(28))
     )
     sample_eof = encode_frame(
-        AHPFrame(frame_type=FrameType.EOF, seq_num=total_frames, total_seqs=total_frames, payload=b"")
+        AHPFrame(frame_type=FrameType.EOF, seq_num=total_frames, total_seqs=total_frames, payload=bytes(28))
     )
     sample_eof_ack = encode_frame(
-        AHPFrame(frame_type=FrameType.EOF_ACK, seq_num=total_frames, total_seqs=total_frames, payload=b"")
+        AHPFrame(frame_type=FrameType.EOF_ACK, seq_num=total_frames, total_seqs=total_frames, payload=bytes(28))
     )
 
     data_wire_bytes = len(sample_data)
@@ -145,7 +149,7 @@ def run_arq_benchmark(
     data_dur_s = len(modem.modulate(sample_data)) / SAMPLE_RATE
     resume_dur_s = len(modem.modulate(sample_resume)) / SAMPLE_RATE
     eof_dur_s = (len(modem.modulate(sample_eof)) + len(modem.modulate(sample_eof_ack))) / SAMPLE_RATE
-    turnaround_s = 0.015  # 15 ms nominal frame turn-around guard
+    turnaround_s = 0.012
 
     rows: list[dict] = []
 
@@ -156,9 +160,9 @@ def run_arq_benchmark(
 
         for _ in range(trials):
             if p_loss == 0.0:
-                loss_stream = np.zeros(5000, dtype=bool)
+                loss_stream = np.zeros(50000, dtype=bool)
             else:
-                loss_stream = rng.random(5000) < p_loss
+                loss_stream = rng.random(50000) < p_loss
 
             b1, d1, r1, e1 = _simulate_arq_trial(
                 total_frames,
@@ -197,7 +201,7 @@ def run_arq_benchmark(
             ev = np.array(st["events"], dtype=np.float64)
             rows.append(
                 {
-                    "methodology": "monte_carlo_real_frame_timings",
+                    "methodology": "ideal_feedback_unbounded_retries",
                     "phy_mode": phy_mode,
                     "total_frames": total_frames,
                     "loss_rate": p_loss,
@@ -256,7 +260,7 @@ def run_arq_benchmark(
         ax.plot(xs, m_rst, color=OKABE_ITO["vermilion"], marker="s", linestyle="--", label="Naive Restart-from-0")
         ax.fill_between(xs, lo_rst, hi_rst, color=OKABE_ITO["vermilion"], alpha=0.15)
 
-        ax.plot(xs, m_res, color=OKABE_ITO["blue"], marker="o", linestyle="-", label="AHP RESUME_REQUEST")
+        ax.plot(xs, m_res, color=OKABE_ITO["blue"], marker="o", linestyle="-", label="Stop-and-wait")
         ax.fill_between(xs, lo_res, hi_res, color=OKABE_ITO["blue"], alpha=0.18)
 
         ax.set_xlabel("Frame Loss Rate (%)")
@@ -283,7 +287,7 @@ def run_arq_benchmark(
                 )
 
     fig.suptitle(
-        f"Selective RESUME_REQUEST vs. Restart-from-0 ({total_frames} frames × {chunk_size} B, {phy_mode.upper()} real timings, N={trials} MC trials/pt)",
+        f"Ideal feedback and unlimited retries vs. restart ({total_frames} frames × {chunk_size} B, {phy_mode.upper()} real timings, N={trials} MC trials/pt)",
         fontsize=10.8,
         fontweight="bold",
         y=1.02,
@@ -314,7 +318,7 @@ def run_arq_benchmark(
         "csv_path": str(csv_path),
         "figure_png": str(png_path),
         "figure_pdf": str(pdf_path),
-        "methodology": "Discrete-event Monte Carlo (paired common random numbers) parameterized with exact frame byte lengths from ahp.framing and exact burst durations from ahp.phy.mfsk; cross-checked with audio-level run_ahp_session().",
+        "methodology": "Ideal reliable feedback, unlimited retries. Discrete-event Monte Carlo (paired common random numbers) parameterized with exact frame byte lengths from ahp.framing and exact burst durations from ahp.phy.mfsk; cross-checked with audio-level run_ahp_session().",
         "data_frame_wire_bytes": data_wire_bytes,
         "resume_frame_wire_bytes": resume_wire_bytes,
         "data_burst_ms": round(data_dur_s * 1000.0, 2),

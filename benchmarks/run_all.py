@@ -1,4 +1,4 @@
-"""Run all AHP Phase 1 benchmark experiments and write results/summary.json."""
+"""Run all AHP draft 3 benchmark experiments and write results/summary.json."""
 
 from __future__ import annotations
 
@@ -25,9 +25,9 @@ def main() -> int:
     t_start = time.perf_counter()
     results_dir, _ = ensure_dirs()
 
-    print("=== AHP Phase 1 Benchmark Suite ===")
+    print("=== AHP draft 3 Benchmark Suite ===")
 
-    print("\n[1/4] Running Experiment 1: Acoustic Handshake (ROC, Latency, FPR)...")
+    print("\n[1/4] Running Experiment 1: Acoustic discovery (detection, latency, false alarms)...")
     exp1 = run_handshake_benchmark()
     print(f"      Done in {exp1['runtime_s']:.2f} s -> {exp1['figure_png']}")
 
@@ -35,7 +35,7 @@ def main() -> int:
     exp2 = run_phy_benchmark()
     print(f"      Done in {exp2['runtime_s']:.2f} s -> {exp2['figure_png']}")
 
-    print("\n[3/4] Running Experiment 3: ARQ Selective RESUME_REQUEST vs. Restart-from-0...")
+    print("\n[3/4] Running Experiment 3: Stop-and-wait retry vs. Restart-from-0...")
     exp3 = run_arq_benchmark()
     print(f"      Done in {exp3['runtime_s']:.2f} s -> {exp3['figure_png']}")
 
@@ -59,7 +59,7 @@ def main() -> int:
             "max_context_switch_ms": max_ctx_switch_ms,
             "disconnect_lt_50ms": (max_disconnect_ms is not None and max_disconnect_ms < 50.0),
             "max_disconnect_ms": max_disconnect_ms,
-            "all_successful_e2e_aead_verified": all(r["aead_verified"] for r in successful_e2e),
+            "all_successful_e2e_aead_verified": bool(successful_e2e) and all(r["aead_verified"] for r in successful_e2e),
         },
         "exp1_handshake": exp1,
         "exp2_phy": exp2,
@@ -67,13 +67,18 @@ def main() -> int:
         "exp4_e2e": {k: v for k, v in exp4.items() if k != "e2e_rows"},
     }
 
+    for group in summary.values():
+        if isinstance(group, dict):
+            for k, v in group.items():
+                if isinstance(v, str) and v.startswith(str(REPO_ROOT)):
+                    group[k] = Path(v).relative_to(REPO_ROOT).as_posix()
     summary_path = results_dir / "summary.json"
     with summary_path.open("w", encoding="utf-8") as f:
         json.dump(summary, f, indent=2)
 
     print(f"\n=== Completed in {total_runtime:.2f} s ===")
     print(f"Summary saved to: {summary_path}")
-    print("Spec compliance:", json.dumps(summary["spec_compliance"], indent=2))
+    print("Timing targets and verification:", json.dumps(summary["spec_compliance"], indent=2))
     return 0
 
 

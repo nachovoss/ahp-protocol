@@ -11,7 +11,6 @@ VALID_TRANSITIONS: dict[ProtocolState, frozenset[ProtocolState]] = {
     }),
     ProtocolState.HANDSHAKE_WAIT: frozenset({
         ProtocolState.KEY_EXCHANGE,
-        ProtocolState.DATA_TRANSFER,
         ProtocolState.IDLE_VOICE,
     }),
     ProtocolState.KEY_EXCHANGE: frozenset({
