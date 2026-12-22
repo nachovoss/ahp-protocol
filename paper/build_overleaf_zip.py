@@ -1,4 +1,4 @@
-"""Copy vector figure PDFs, validate LaTeX integrity, and build Overleaf zip."""
+"""Copy vector figure PDFs, validate LaTeX integrity, and build Overleaf & arXiv zips."""
 
 from __future__ import annotations
 
@@ -13,8 +13,10 @@ REPO_ROOT = PAPER_DIR.parent
 RESULTS_FIGURES_DIR = REPO_ROOT / "results" / "figures"
 PAPER_FIGURES_DIR = PAPER_DIR / "figures"
 MAIN_TEX = PAPER_DIR / "main.tex"
+MAIN_BBL = PAPER_DIR / "main.bbl"
 REFS_BIB = PAPER_DIR / "references.bib"
 OUT_ZIP = PAPER_DIR / "ahp_paper_overleaf.zip"
+OUT_ARXIV_ZIP = PAPER_DIR / "ahp_paper_arxiv.zip"
 
 EXPECTED_FIGURES = [
     "fig1_handshake_roc_latency.pdf",
@@ -121,6 +123,29 @@ def validate_latex(tex_raw: str, bib_text: str) -> tuple[list[str], list[str]]:
     return errors, warnings
 
 
+def parse_bbl_keys(bbl_text: str) -> set[str]:
+    return set(re.findall(r"\\bibitem(?:\[[^\]]*\])?\{([^}]+)\}", bbl_text))
+
+
+def validate_bbl(tex_raw: str, bbl_text: str) -> list[str]:
+    errors: list[str] = []
+    if not bbl_text.strip():
+        errors.append("main.bbl is empty.")
+        return errors
+    tex = strip_tex_comments(tex_raw)
+    cited_keys: set[str] = set()
+    for match in re.finditer(r"\\cite[a-zA-Z]*\*?(?:\[[^\]]*\])*\{([^}]+)\}", tex):
+        for k in match.group(1).split(","):
+            key = k.strip()
+            if key:
+                cited_keys.add(key)
+    bbl_keys = parse_bbl_keys(bbl_text)
+    missing_bbl = sorted(cited_keys - bbl_keys)
+    if missing_bbl:
+        errors.append(f"Cited keys missing from main.bbl: {missing_bbl}")
+    return errors
+
+
 def build_zip(copied_figs: list[Path]) -> Path:
     with zipfile.ZipFile(OUT_ZIP, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=6) as zf:
         zf.write(MAIN_TEX, arcname="main.tex")
@@ -130,8 +155,18 @@ def build_zip(copied_figs: list[Path]) -> Path:
     return OUT_ZIP
 
 
+def build_arxiv_zip(copied_figs: list[Path]) -> Path:
+    """Build arXiv submission archive using precompiled main.bbl (no BibTeX run)."""
+    with zipfile.ZipFile(OUT_ARXIV_ZIP, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=6) as zf:
+        zf.write(MAIN_TEX, arcname="main.tex")
+        zf.write(MAIN_BBL, arcname="main.bbl")
+        for fig in copied_figs:
+            zf.write(fig, arcname=f"figures/{fig.name}")
+    return OUT_ARXIV_ZIP
+
+
 def main() -> int:
-    print("=== AHP Overleaf Package Builder ===")
+    print("=== AHP Overleaf & arXiv Package Builder ===")
     copied = copy_figures()
     print(f"Copied {len(copied)} vector PDF figures to {PAPER_FIGURES_DIR}")
 
@@ -142,6 +177,14 @@ def main() -> int:
     bib_keys = parse_bib_keys(bib_text)
     print(f"BibTeX entries parsed: {len(bib_keys)}")
 
+    if not MAIN_BBL.exists():
+        errors.append(f"Missing precompiled bibliography required for arXiv: {MAIN_BBL}")
+    else:
+        bbl_text = MAIN_BBL.read_text(encoding="utf-8")
+        bbl_keys = parse_bbl_keys(bbl_text)
+        print(f"Precompiled .bbl entries parsed: {len(bbl_keys)}")
+        errors.extend(validate_bbl(tex_raw, bbl_text))
+
     for w in warnings:
         print(f"[WARNING] {w}")
     if errors:
@@ -150,9 +193,10 @@ def main() -> int:
         return 1
 
     zip_path = build_zip(copied)
-    size_kb = zip_path.stat().st_size / 1024.0
+    arxiv_path = build_arxiv_zip(copied)
     print(f"Validation PASSED (0 errors, {len(warnings)} warnings).")
-    print(f"Created Overleaf bundle: {zip_path} ({size_kb:.1f} KB)")
+    print(f"Created Overleaf bundle: {zip_path} ({zip_path.stat().st_size / 1024.0:.1f} KB)")
+    print(f"Created arXiv bundle:    {arxiv_path} ({arxiv_path.stat().st_size / 1024.0:.1f} KB)")
     return 0
 
 

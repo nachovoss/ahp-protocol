@@ -17,6 +17,7 @@ paper/*.blg
 paper/*.aux
 paper/*.out
 paper/*.bbl
+!paper/main.bbl
 paper/*.fls
 paper/*.fdb_latexmk
 paper/*.synctex.gz

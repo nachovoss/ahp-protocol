@@ -1,6 +1,6 @@
 # Changes
 
-## 0.3.0 · experimental draft, unreleased
+## 0.3.0 · 2026-12-22
 
 This revision breaks wire compatibility with the earlier simulator. Upgrade both legs together.
 
